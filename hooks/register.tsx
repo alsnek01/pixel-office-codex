@@ -333,8 +333,9 @@ export const register: Register = on => {
     pendingCodex.clear()
     turns.clear()
     characterSheet = await loadCharacterSheet($)
-    // Light glass: the office stays visible behind the chat, the text still reads.
-    await $.theme.set({ backdrop: { scene: SCENE, glass: { blur: 2, opacity: 0.45 } } })
+    // Glass behind the chat: a bit darker and softer than before so the text reads
+    // easily, while the office still shows through at the sides.
+    await $.theme.set({ backdrop: { scene: SCENE, glass: { blur: 4, opacity: 0.8 } } })
     // In-memory task links do not survive a restart: drop tool-started Codex
     // workers; the PID scan brings back any run that is really still going.
     note($, (intent, now) => endToolCodex(ensureMain(intent, now), now))
