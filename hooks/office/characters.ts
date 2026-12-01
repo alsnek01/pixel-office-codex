@@ -94,6 +94,8 @@ export async function loadCharacterSheet($: EngineInterface): Promise<CharacterS
     for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i)
     return await readCharacterSheet(bytes)
   } catch (error) {
+    // No sheet is the normal case: stay quiet and keep the built-in bunnies.
+    if (/ENOENT|not found|no such file/i.test(error instanceof Error ? error.message : String(error))) return undefined
     $.ui.log(`pixel-office-codex: character sheet unavailable; built-in characters retained (${error instanceof Error ? error.message : String(error)})`)
     return undefined
   }

@@ -2,6 +2,11 @@
 
 Each version is a git tag (`vX.Y.Z`) and a GitHub release. Pin the one you have reviewed.
 
+## 0.8.5 — 2026-12-01
+
+- 캐릭터 시트 파일이 없을 때 채팅에 안내 줄을 띄우지 않음 (없는 게 기본이라서).
+- README 다듬기.
+
 ## 0.8.4 — 2026-12-01
 
 - 채팅 글씨 뒤 반투명 막을 조금 더 진하게(불투명도 0.45 → 0.8, 흐림 2 → 4) 해서 글씨를 읽기 쉽게 함.

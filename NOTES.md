@@ -43,6 +43,14 @@
 - **백그라운드 실행**: 실행 결과에서 백그라운드 ID를 기억해 둡니다. ID는 `backgroundTaskId` 필드나 "Command running in background with ID: …" 문장에서 읽습니다. 완료 알림이 오거나 `TaskStop`으로 멈추면 나갑니다.
 - **세션 시작(재로드 포함)**: 도구로 들어온 Codex 토끼를 모두 정리합니다. 그다음 프로세스를 조회해서, 실제로 돌고 있는 것만 `Codex (PID n)`으로 다시 들어옵니다.
 
+## 캐릭터 시트
+
+- 위치: `~/.claude/pixel-office/characters.png` (Windows는 `%USERPROFILE%\.claude\pixel-office\characters.png`), 세션 시작 때 한 번 읽음
+- 720×1152 px 투명 PNG, 2 MiB 이하, 칸 72×96 px, 중심 x=36, 발 기준선 y=92
+- 열: claude, plain, opus, fable, sonnet, haiku, codex, janitor, extra1, extra2
+- 행: 정면 대기, 정면 걷기 A, 정면 걷기 B, 뒷면 대기, 뒷면 걷기 A, 뒷면 걷기 B, 오른쪽 대기, 오른쪽 걷기, 책상 타이핑(뒤), 휴식 착석(앞), 오른쪽 착석, 책 들기(앞)
+- 왼쪽은 오른쪽을 뒤집어 씀. 기본 그림과 같은 열이나 빈 열은 기본 토끼, extra 열을 채우면 서브에이전트 모습에 추가
+
 ## 테스트
 
 ```bash
