@@ -1,0 +1,10 @@
+/** The only file the user edits, under the home folder; read once when a new session starts. */
+export const CHARACTER_SHEET_FILE = '.claude/pixel-office/characters.png'
+
+// Four pixels per room unit, with padding for hair, outlines and walking feet.
+// The existing sprite origin stays (0, 0); its feet remain at (8, 21).
+export const SHEET = { cellWidth: 72, cellHeight: 96, width: 720, height: 1152, scale: 4, left: -1, top: -2, center: 36, baseline: 92 } as const
+export const COLUMNS = ['claude', 'plain', 'opus', 'fable', 'sonnet', 'haiku', 'codex', 'janitor', 'extra1', 'extra2'] as const
+export const POSES = ['fS', 'fA', 'fB', 'bS', 'bA', 'bB', 'sS', 'sA', 'kB', 'kF', 'kS', 'rd'] as const
+export const POSE_NAMES = ['정면 대기', '정면 걷기 A', '정면 걷기 B', '뒷면 대기', '뒷면 걷기 A', '뒷면 걷기 B', '오른쪽 대기', '오른쪽 걷기', '책상 타이핑 (뒤)', '휴식 착석 (앞)', '오른쪽 착석', '책 들기 (앞)'] as const
+export type SheetPose = typeof POSES[number]

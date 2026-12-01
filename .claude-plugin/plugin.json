@@ -1,0 +1,20 @@
+{
+  "name": "pixel-office-codex",
+  "version": "0.8.2",
+  "description": "Dark marble pixel office behind the chat, with an original bunny crew, a clock-driven sky and a Codex bunny (fork of spaut33/claude-pixel-office)",
+  "author": {
+    "name": "alsnek01",
+    "url": "https://github.com/alsnek01"
+  },
+  "homepage": "https://github.com/alsnek01/pixel-office-codex",
+  "repository": "https://github.com/alsnek01/pixel-office-codex",
+  "license": "MIT",
+  "keywords": [
+    "theme",
+    "backdrop",
+    "office",
+    "bunny",
+    "codex"
+  ],
+  "types": "./types/index.d.ts"
+}

@@ -1,0 +1,74 @@
+# Changelog
+
+Each version is a git tag (`vX.Y.Z`) and a GitHub release. Pin the one you have reviewed.
+
+## 0.8.2 — 2026-12-01
+
+- 사용자 캐릭터 시트를 홈 폴더의 `.claude/pixel-office/characters.png`에서 읽음 (PC마다 다른 고정 경로 제거).
+- README·개발 노트·미리보기 그림을 토끼 사무실 기준으로 새로 씀. CI는 `claude plugin test`로 테스트.
+
+## 0.8.1 — 2026-12-01
+
+- 의자에 앉고 일어설 때 미끄러지는 전환을 없애고 자세가 바로 바뀌게 함. 걸어서 이동할 때 순간이동이 없는 건 그대로.
+
+## 0.8.0 — 2026-12-01
+
+- 당근을 네 입에 나눠 먹음: 한 입마다 짧아지고 부스러기가 떨어지며, 다 먹으면 흐뭇한 표정.
+- Codex 토끼 수명주기 보강: 문장형 백그라운드 ID 인식, 결과가 안 온 Codex를 턴 종료 때 정리, 끝 신호가 빠진 서브에이전트 정리, PID 재조회, 여러 완료 알림 개별 처리.
+- 수명주기·경로 테스트 70개 (`claude plugin test`).
+
+## 0.7.1 — 2026-12-01
+
+- `TaskStop`으로 멈춘 백그라운드 Codex 토끼가 퇴근하지 않던 문제 수정. 세션이 시작될 때 남은 Codex 토끼를 정리.
+
+## 0.7.0 — 2026-12-01
+
+- 걷는 중 목적지가 바뀌거나 앉고 설 때 순간이동하던 문제 수정 (공통 이동 계산 `motion.ts`, 등장 페이드).
+- 쉬는 토끼의 당근 간식.
+- 시간대별로 자세한 창밖: 새벽, 아침, 한낮, 오후, 노을, 저녁, 깊은 밤.
+
+## 0.6.0 — 2026-12-01
+
+- 캐릭터를 오리지널 토끼 8종으로 교체 (털빛 3종씩).
+- 창밖과 조명이 PC 시계를 따름. 노을 17:30~18:00 고정, 18:00부터 밤.
+
+## 0.5.0 — 2026-11-30
+
+- 사용자 캐릭터 시트(PNG)를 읽어 캐릭터를 바꿀 수 있음.
+
+## 0.4.0 ~ 0.4.2 — 2026-11-30
+
+- 어두운 대리석 사무실과 벡터 툰 캐릭터로 다시 그림. 걷기를 부드럽게, 얼굴 수정.
+- Codex가 일할 때 Codex 캐릭터가 출근. 다른 세션의 Codex는 프로세스 조회로 찾음.
+
+## 0.3.3 — 2026-11-23
+
+- App tools no longer walk to the globe because of "page", "tab" or "url" in their name: browsers go to the globe, then writing words (create, update, save, publish, send, write, edit, delete) win over reading, searching and web words. `notion-create-pages` types at the desk.
+- Any MCP tool with "memory" in its name goes to the fridge; one that writes adds a sticky note.
+- `Agent`, `SendMessage` and the task-list tools have stations of their own.
+- The shell splitter and the memory-save check skip quoted text: `rg "a|b" src` is one command, `grep "=>" memory/notes.md` saves nothing.
+- Tests for `world.ts` and a CI workflow (`deno test`, `claude plugin validate`).
+
+## 0.3.2 — 2026-11-23
+
+- The office's description names the models. New demo GIF.
+
+## 0.3.1 — 2026-11-23
+
+- Opus is a sharp IT guy with a short beard.
+
+## 0.3.0 — 2026-11-23
+
+- Each model family has its own look.
+
+## 0.2.1 — 2026-11-23
+
+- Walkers are drawn at the right depth all the way along a walk.
+
+## 0.2.0 — 2026-11-23
+
+- Claude opens the fridge when it reads or saves memory; each save is a sticky note.
+
+## 0.1.0 — 2026-11-22
+
+- First version: a pixel-art office behind the chat.
