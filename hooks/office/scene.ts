@@ -46,8 +46,21 @@ const pct = (n: number): string => `${Number(n.toFixed(6))}%`
 const shareFrameMotion = (svg: string): string => {
   const frames = new Map<string, string>(), aliases = new Map<string, string>(), classes = new Map<string, string[]>()
   svg = svg.replace(/@keyframes (k\d+[a-z]*)\{((?:[^{}]+\{[^{}]*\})+)\}/g, (rule: string, name: string, body: string) => {
+    // CSS accepts a comma-separated list of offsets with the same declaration.
+    // Keep duplicate offsets untouched so their original cascade order survives.
+    const stops = [...body.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    const offsets = stops.flatMap(stop => (stop[1] ?? '').split(','))
+    if (new Set(offsets).size === offsets.length) {
+      const groups = new Map<string, string[]>()
+      for (const stop of stops) {
+        const value = stop[2] ?? '', keys = groups.get(value) ?? []
+        keys.push(stop[1] ?? '')
+        groups.set(value, keys)
+      }
+      body = [...groups].map(([value, keys]) => `${keys.join(',')}{${value}}`).join('')
+    }
     const shared = frames.get(body)
-    if (shared === undefined) { frames.set(body, name); return rule }
+    if (shared === undefined) { frames.set(body, name); return `@keyframes ${name}{${body}}` }
     aliases.set(name, shared)
     return ''
   }).replace(/animation:([\w-]+)(?=\s)/g, (rule: string, name: string) => aliases.has(name) ? `animation:${aliases.get(name)}` : rule)
@@ -129,8 +142,10 @@ const JANITOR: Readonly<Record<Dir, string>> = {
   l: `<g transform="scale(-1 1)">${PERSON.r}${use('cart', 6, -11)}</g>`,
 }
 
+const WALK_DEFS = DIRS.map(dir => `<g id="walk-${dir}">${PERSON[dir]}</g>`).join('')
+
 /** A walk as CSS keyframes: one move, and which way the walker faces when. */
-const walking = (walker: OfficeWalker, name: string, now: number): { css: string; svg: string; defs: string } => {
+const walking = (walker: OfficeWalker, name: string, now: number, shared: boolean): { css: string; svg: string; defs: string } => {
   const track = motionOf(walker)
   const points = track.map(one => one.point)
   const segments = segmentsOf(points)
@@ -155,10 +170,10 @@ const walking = (walker: OfficeWalker, name: string, now: number): { css: string
     const at = pct((one.at - walker.departAt) / span * 100)
     const dx = next.point[0] - one.point[0], dy = next.point[1] - one.point[1]
     if (one.at < walker.arriveAt && (dx !== 0 || dy !== 0)) lastDir = Math.abs(dx) >= Math.abs(dy) ? dx >= 0 ? 'r' : 'l' : dy >= 0 ? 'd' : 'u'
-    move += `${at}{transform:translate(${one.point[0] - dest[0]}px,${one.point[1] - dest[1]}px);animation-timing-function:linear}`
+    move += `${at}{transform:translate(${one.point[0] - dest[0]}px,${one.point[1] - dest[1]}px)}`
 
     if (previousDir !== lastDir) {
-      for (const dir of DIRS) facing[dir] += `${at}{opacity:${lastDir === dir ? 1 : 0}}`
+      for (const dir of DIRS) if (previousDir === undefined || dir === previousDir || dir === lastDir) facing[dir] += `${at}{opacity:${lastDir === dir ? 1 : 0}}`
       previousDir = lastDir
     }
     used.add(lastDir)
@@ -170,7 +185,7 @@ const walking = (walker: OfficeWalker, name: string, now: number): { css: string
   for (const dir of DIRS) {
     if (used.has(dir)) {
       css += `@keyframes ${name}${dir}{${facing[dir]}100%{opacity:0}}`
-      body += `<g opacity="0" style="animation:${name}${dir} ${timing}">${look[dir]}</g>`
+      body += `<g opacity="0" style="animation:${name}${dir} ${timing}">${shared && walker.kind !== 'janitor' ? use(`walk-${dir}`, 0, 0) : look[dir]}</g>`
     }
   }
   // Depth slices share one body. Copying every facing/pose into each slice
@@ -178,7 +193,8 @@ const walking = (walker: OfficeWalker, name: string, now: number): { css: string
   let defs = `<g id="${name}body">${body}</g>`
   body = use(`${name}body`, 0, 0)
   // Both sprites follow the same physical feet during the arrival crossfade.
-  css += `.${name}move{animation:${name} ${timing}}.${name}out{animation:fo ${POSE_MS}ms linear ${ms(walker.arriveAt - now)} both}`
+  // Linear motion belongs on the animation; facing changes still use steps.
+  css += `.${name}move{animation:${name} ${ms(span)} linear ${ms(walker.departAt - now)} both}.${name}out{animation:fo ${POSE_MS}ms linear ${ms(walker.arriveAt - now)} both}`
   body = `<g class="${name}out">${body}</g>`
   const previous = (walker as MovingWalker).previousPose
   if (previous !== undefined && now < walker.departAt + POSE_MS) {
@@ -450,14 +466,15 @@ export const renderOffice = (scene: OfficeScene, now: number, opts: { dark?: boo
   const layer: Layered[] = []
   const walks: { walker: OfficeWalker; svg: string }[] = []
   let css = ''
-  let walkDefs = ''
+  // Custom sheets still receive inline poses for characterFrame to replace.
+  let walkDefs = opts.characters === undefined ? WALK_DEFS : ''
   let front = ''
   let over = ''
   let back = ''
   let glow = ''
 
   scene.walkers.forEach((walker, i) => {
-    const walk = walking(walker, `k${i}`, now)
+    const walk = walking(walker, `k${i}`, now, opts.characters === undefined)
     const resting = walker.act === 'idle' || walker.act === 'rest'
     const pose = poseOf(walker, resting)
     const style = ` data-walker="${walker.id.replace(/[&"<>]/g, '')}" class="person${i}"`
@@ -569,7 +586,7 @@ export const renderOffice = (scene: OfficeScene, now: number, opts: { dark?: boo
     `<g class="night">${NIGHT_LIGHTS}${glow}</g>`,
     '</svg>',
   ].join(''), new Set(scene.walkers.map(walker => walker.kind === 'main' ? 'claude' : walker.kind === 'janitor' ? 'janitor' : walker.cast)))
-  if (markup.length > 131_072) markup = shareFrameMotion(markup)
+  if (markup.length > 118_000) markup = shareFrameMotion(markup)
   try {
     const defs = characters.defs(131_072 - markup.length)
     return defs === '' ? markup : markup.replace('</defs>', `</defs>${defs}`)

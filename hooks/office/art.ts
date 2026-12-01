@@ -3,7 +3,7 @@
 import { DESKS, GLOBE, H, KITCHEN_TABLES, TABLE_SEATS, TITLE_BAR, W, WALL_BOTTOM } from './layout'
 import type { ClutterKind, TableSeat } from './layout'
 import { BUNNY_SPRITES } from './bunny'
-import { SKY_DEFS, skyAt, skyCss } from './sky'
+import { SKY_DEFS, SKY_H, SKY_W, skyAt, skyCss } from './sky'
 import { SNACK_DEFS, SNACK_CSS } from './snack'
 import { Painter, seeded } from './pixel'
 
@@ -135,20 +135,18 @@ const CAFE_DEFS = def('cafe-tables', CAFE_TABLES) + Object.values(TABLE_SEATS).m
 const TABLE = use('cafe-tables')
 /** Place a shared pile symbol at its original bottom-left anchor. */
 export const clutterAt = (x: number, y: number, kind: ClutterKind): string => use('pile-' + kind, x, y)
-export const DEFS = '<defs>' + SPRITES + GRADIENTS + PATTERNS + CLIPS + CLUTTER_DEFS + CAFE_DEFS + SKY_DEFS + SNACK_DEFS + '</defs>'
 
 // ---------------------------------------------------------------- room
-const windowAt = (x: number, night: boolean): string => {
-  const panes = '<g transform="translate(' + (x + 1) + ' 10)">' + skyAt(x === 90 ? 0 : 1, night) + '</g>' +
-    path('M' + (x + 3) + ' 11h9l-9 32Z', '#93a2ac', ' opacity=".035"') +
-    line('M' + (x + 18) + ' 10v38M' + (x + 1) + ' 33h34', '#151e26', 1.1)
-  return '<g class="' + (night ? 'night' : 'day') + '">' + rect(x - 1, 8, 38, 42, '#10191f', 1) + panes +
-    line('M' + (x - 1) + ' 8h38v42', '#5c5c55', .6) + rect(x - 2, 49, 40, 1.5, '#49453f', .4) + '</g>'
-}
-const WINDOW_DAY = windowAt(90, false) + windowAt(206, false)
-const WINDOW_NIGHT = windowAt(90, true) + windowAt(206, true)
+const windowAt = (): string =>
+  rect(87, 7, SKY_W + 4, SKY_H + 4, '#10191f', .6) +
+  '<g transform="translate(89 9)"><g class="day">' + skyAt(false) + '</g><g class="night">' + skyAt(true) + '</g></g>' +
+  path('M94 10h7L87 61h-2ZM205 10h3l-14 51h-3Z', '#dce6e7', ' opacity=".045"') +
+  line('M118 9v52M147 9v52M176 9v52M205 9v52M234 9v52', '#17232a', 1.15) +
+  line('M87 7h176v56', '#66675f', .6) + rect(86, 62, 178, 1.5, '#494b48', .3)
+// Both sky layers stay behind furniture and walkers, including at night.
+const WINDOW_DAY = windowAt()
 
-const plantAt = (x: number, y: number): string => {
+const plantShape = (x: number, y: number): string => {
   let leaves = ''
   const branches = [[-7, -22, -1, -14], [7, -26, 1, -14], [-6, -32, 0, -22], [5, -36, 0, -26], [-3, -40, 0, -31], [8, -18, 1, -10]]
   for (const [bx = 0, by = 0, tx = 0, ty = 0] of branches) {
@@ -158,13 +156,14 @@ const plantAt = (x: number, y: number): string => {
   return ellipse(x, y, 7.5, 2, '#10191e', ' opacity=".4"') + line('M' + x + ' ' + (y - 5) + 'v-31', '#4b5c4b', .75) + leaves +
     path('M' + (x - 5.5) + ' ' + (y - 11) + 'h11l-1.3 10q-4.2 1.7-8.4 0Z', 'url(#stone)') + ellipse(x, y - 11, 5.5, 1.8, '#495354') + ellipse(x, y - 11.4, 4.8, 1.1, '#252b29')
 }
+const plantAt = (x: number, y: number): string => use('officePlant', x, y)
 const deskDecor = (left: number, top: number, decor: string): string => {
   if (decor === 'lamp') return line('M' + (left + 4) + ' ' + (top + 8) + 'v-5l3-2', '#968163', .65) + ellipse(left + 4, top + 8, 2.5, .65, '#6f6554') + path('M' + (left + 5) + ' ' + top + 'q4-2 5 3H' + (left + 4) + 'Z', '#53564b')
   if (decor === 'mug') return use('mugS', left + 4, top + 5)
   if (decor === 'plant') return rect(left + 3, top + 5, 4, 3.5, '#7b7060', .8) + path('M' + (left + 5) + ' ' + (top + 5) + 'q-6-4-2-5 3 1 2 5q0-7 3-5 1 3-3 5Z', '#416750')
   return rect(left + 2, top + 6, 8, 1.8, '#64757a', .3) + rect(left + 3, top + 4, 6.5, 1.8, '#a19477', .3) + line('M' + (left + 3) + ' ' + (top + 5) + 'h5', '#c0b79e', .4)
 }
-const deskAt = (left: number, top: number, cx: number, decor: string): string =>
+const deskShape = (left: number, top: number, cx: number): string =>
   ellipse(cx, top + 21, 18, 2.5, '#0d151c', ' opacity=".6"') +
   line('M' + (left + 2) + ' ' + (top + 11) + 'v11M' + (left + 30) + ' ' + (top + 11) + 'v11', '#111a20', 1.25) +
   rect(left + 21, top + 12, 10, 5, '#342f2c', .7) + line('M' + (left + 24) + ' ' + (top + 14) + 'h3.5', '#948065', .45) +
@@ -174,13 +173,13 @@ const deskAt = (left: number, top: number, cx: number, decor: string): string =>
   rect(cx - 8, top - 13, 16, 13, '#111b22', 1) + line('M' + (cx - 7) + ' ' + (top - 12) + 'h14', '#556269', .4) +
   line('M' + cx + ' ' + top + 'v2.5m-3 0h6', '#788083', .7) +
   rect(cx - 5.5, top + 5, 11, 2.8, '#5e686b', .5) + line('M' + (cx - 4.5) + ' ' + (top + 6) + 'h9', '#90968e', .4) +
-  ellipse(cx + 8.5, top + 6.4, 1.1, 1.5, '#757e7b') + deskDecor(left, top, decor)
+  ellipse(cx + 8.5, top + 6.4, 1.1, 1.5, '#757e7b')
+const deskAt = (left: number, top: number, decor: string): string => use('officeDesk', left, top) + deskDecor(left, top, decor)
 const atSeat = (seat: TableSeat, svg: string): string => '<g transform="translate(' + seat.x + ' ' + seat.y + ') scale(' + (seat.side === 'left' ? 1 : -1) + ' 1)">' + svg + '</g>'
-const chairAt = (seat: TableSeat): string => {
-  // The approach ends just in front of the legs, at the bunny's feet.
-  return atSeat(seat, line('M-6-6v5M4-6v5', '#171f24', .8) + rect(-6, -8, 11, 5.2, '#555a50', 1.7) +
-    rect(-7, -14, 2.6, 10.5, '#697064', 1.2) + line('M-6.3-13v7', '#8a8978', .3))
-}
+// The approach ends just in front of the legs, at the bunny's feet.
+const CAFE_CHAIR = line('M-6-6v5M4-6v5', '#171f24', .8) + rect(-6, -8, 11, 5.2, '#555a50', 1.7) +
+  rect(-7, -14, 2.6, 10.5, '#697064', 1.2) + line('M-6.3-13v7', '#8a8978', .3)
+const chairAt = (seat: TableSeat): string => atSeat(seat, use('cafeChair'))
 const pendant = (x: number, y: number): string => line('M' + x + ' -12V' + (y - 4), '#151d22', .55) +
   path('M' + (x - 7) + ' ' + y + 'q1-5 7-5t7 5Z', '#4b4841') + ellipse(x, y, 7, 1, '#968366') + ellipse(x, y + .3, 5.6, .5, '#c4a779')
 const pendantGlow = (x: number, y: number): string => ellipse(x, y + 12, 22, 20, 'url(#gh)') + ellipse(x, y + 31, 25, 5, 'url(#gh)')
@@ -199,14 +198,14 @@ const room = (): string => {
   body += rect(55, 17, 26, 47, '#111a20', .7) + rect(58, 19, 20, 45, 'url(#walnut)', .4) +
     line('M61 22v39M65 22v39M69 22v39', '#75604a', .25, ' opacity=".4"') + line('M75 39v7', '#b29972', .65) + rect(57, 64.5, 22, 5.5, '#30332f', 1) +
     rect(60, 8, 16, 7, '#1a2829', 1) + WINDOW_DAY
-  // Minimal abstract canvases at the original painting and the left wall.
-  body += rect(172, 8, 26, 18, '#75644f', .4) + rect(173, 9, 24, 16, '#2b3033') +
-    path('M177 23V16a4 4 0 0 1 8 0v7Z', '#7a7465') + path('M184 11h9v12h-9Z', '#494d46') + ellipse(190, 14, 2, 2, '#a18662') +
-    rect(15, 17, 23, 24, '#75644f', .3) + rect(16, 18, 21, 22, '#303238') + path('M19 37Q33 18 34 35', '#777262') + ellipse(23, 24, 3.5, 3.5, '#8c6b56')
-  // Open black-metal shelving with walnut shelves; footprint unchanged.
-  body += rect(132, 20, 32, 48, '#20282c', .5) + line('M133 20v48m30-48v48', '#121b20', 1.3)
+  // Minimal abstract canvas on the left wall, unchanged.
+  body += rect(15, 17, 23, 24, '#75644f', .3) + rect(16, 18, 21, 22, '#303238') + path('M19 37Q33 18 34 35', '#777262') + ellipse(23, 24, 3.5, 3.5, '#8c6b56')
+  // Low open bookcase: opaque backing, original footprint and reading anchors.
+  body += rect(132, 47, 32, 20, '#20282c', .5) + rect(134, 49, 28, 15, '#182126') +
+    rect(132, 46, 32, 2, 'url(#walnut)', .4) + line('M133 46h30', '#7c6850', .4) +
+    line('M133 48v20m30-20v20', '#121b20', 1.3)
   const rnd = seeded(7), books = ['#745a51', '#5a6c74', '#82765c', '#586a5b', '#756776', '#8b6a50']
-  for (const bottom of [35, 48, 61]) {
+  for (const bottom of [63]) {
     let x = 136
     while (x < 158) {
       const w = 2 + Math.floor(rnd() * 2), h = 6 + Math.floor(rnd() * 4)
@@ -216,11 +215,12 @@ const room = (): string => {
     }
     body += rect(133, bottom, 30, 1.7, 'url(#walnut)', .3) + line('M134 ' + bottom + 'h28', '#7c6850', .35)
   }
-  body += rect(133, 65, 30, 2, '#161f25', .3)
-  for (const x of [170, 186]) {
-    body += rect(x, 30, 15, 38, '#222c32', .9) + line('M' + (x + 1) + ' 31h13', '#596066', .4)
-    for (const y of [35, 46, 57]) body += rect(x + 1.7, y, 11.6, 9.5, '#3a4346', .7) + rect(x + 5.5, y + 2, 4.5, 1.3, '#929283', .2) + line('M' + (x + 6) + ' ' + (y + 5) + 'h3', '#b29b75', .45)
-  }
+  body += rect(133, 65, 30, 2, '#161f25', .3) + rect(135, 44, 8, 2, '#64757a', .3) + rect(136, 42.5, 6, 1.5, '#a19477', .2) +
+    path('M154 41h6l-1 5h-4Z', '#7b7060') + path('M157 41q-6-1-4-5 4 0 4 5q-1-7 3-7 2 4-3 7q3-5 5-2-1 3-5 2Z', '#527258')
+  // Two broad drawers and a paper tray, with the same floor footprint.
+  body += rect(170, 46, 31, 22, '#222c32', .9) + rect(170, 45, 31, 2, '#515b5b', .5)
+  for (const y of [49, 58]) body += rect(171.7, y, 27.6, 8, '#3a4346', .6) + rect(182, y + 1.5, 6, 1.3, '#929283', .2) + line('M183 ' + (y + 4.5) + 'h4', '#b29b75', .55)
+  body += rect(176, 42, 14, 3, '#29373c', .5) + rect(177, 41.5, 12, 1.6, '#a7a591', .2) + line('M178 42h9', '#737f79', .3)
   body += rect(268, 22, 20, 46, '#141d24', 1.4) + rect(269, 23, 18, 43, '#2e373e', 1) + line('M269 24h18', '#6a6b63', .45)
   for (const y of [28, 34, 40, 46, 52, 58]) body += rect(270, y, 16, 5, '#1d2931', .5) + line('M278 ' + (y + 1.5) + 'h6m-6 1.6h6', '#3f4b52', .5)
   // Kitchen counter, sink, espresso machine and matte-black fridge.
@@ -232,7 +232,7 @@ const room = (): string => {
     rect(296, 16, 22, 52, '#141d23', 1.6) + rect(297, 17, 20, 50, '#283237', 1.2) + line('M298 18h18M297 35.5h20', '#535c5c', .45) +
     line('M299.5 24v8M299.5 40v11', '#a79a80', .6) + rect(306, 46, 5, 6, '#8e9386', .3) + line('M307 48h3m-3 1.2h2', '#576761', .35) +
     rect(329, 2, 4, 2, '#343d40', .2) + rect(312, 4, 38, 24, '#111d24', 1.5) + rect(313, 5, 36, 22, '#3a4547', 1)
-  for (const desk of DESKS) body += deskAt(desk.left, desk.top, desk.cx, desk.decor)
+  for (const desk of DESKS) body += deskAt(desk.left, desk.top, desk.decor)
   body += rect(252, 150, 9, 10, '#2d3a3f', 1.2) + ellipse(256.5, 151, 4, 1.2, '#16242b') + line('M254 154v4m2-4v4m2-4v4', '#52605e', .35)
   body += plantAt(46, 88) + plantAt(284, 108) + plantAt(372, 154)
   for (const seat of Object.values(TABLE_SEATS)) body += chairAt(seat)
@@ -261,17 +261,18 @@ export const atTable = (seat: TableSeat, snack = false): { body: string; front: 
     snack: snack ? atSeat(seat, use('snackSide', -8, -21)) : '',
   }
 }
-export const GLOWING = WINDOW_NIGHT + rect(61, 9, 14, 5, '#527e69', .5) + line('M64 11.5h7m-2-1 2 1-2 1', '#c0cbb1', .5) +
+export const GLOWING = rect(61, 9, 14, 5, '#527e69', .5) + line('M64 11.5h7m-2-1 2 1-2 1', '#c0cbb1', .5) +
   '<g class="night">' + line('M7 3.5h370', '#ba9667', .45, ' opacity=".65"') + ellipse(337, 78.2, 5.5, .6, '#d8b981') + ellipse(29, 12.2, 5.5, .6, '#c6a773') + ellipse(252, 14.2, 5.5, .6, '#c6a773') + '</g>' +
   DESKS.filter(d => d.decor === 'lamp').map(d => ellipse(d.left + 7, d.top + 3, 2, .4, '#cfad77')).join('')
 export const NIGHT_LIGHTS = pendantGlow(29, 12) + pendantGlow(252, 14) + pendantGlow(337, 78) +
   ellipse(278, 44, 14, 20, 'url(#gg)') + DESKS.filter(d => d.decor === 'lamp').map(d => ellipse(d.left + 6, d.top + 5, 11, 8, 'url(#gh)')).join('')
 
 // ---------------------------------------------------------------- moving props
-export const doorOpen = (): string => rect(59, 21, 18, 43, '#0b151e', .3) + path('M76 21l3 2v41h-3Z', 'url(#walnut)') + line('M78 23v39', '#8b7658', .4)
-export const drawerOpen = (): string => rect(187, 46, 13, 15, '#222c32', .7) + rect(188, 47, 11, 4, '#59635e', .4) +
-  rect(189, 46.5, 3, 5, '#a39f88', .3) + rect(192.5, 47, 5, 5, '#8e9686', .3) + rect(188, 51, 11, 9, '#485352', .5) + line('M192 55h3', '#b4a17e', .6) +
-  '<g class="fly">' + rect(191, 44, 3, 2, '#949789', .3) + '</g><g class="fly" style="animation-delay:-.7s">' + rect(195, 44, 2, 2, '#848e81', .3) + '</g>'
+const DOOR_OPEN = rect(59, 21, 18, 43, '#0b151e', .3) + path('M76 21l3 2v41h-3Z', 'url(#walnut)') + line('M78 23v39', '#8b7658', .4)
+export const doorOpen = (): string => use('officeDoorOpen')
+export const drawerOpen = (): string => rect(171.5, 49, 28, 14, '#222c32', .7) + rect(172.5, 50, 26, 5, '#59635e', .4) +
+  rect(175, 49.5, 7, 5, '#a39f88', .3) + rect(184, 50, 11, 5, '#8e9686', .3) + rect(172, 55, 27, 8, '#485352', .5) + line('M183 58.5h4', '#b4a17e', .6) +
+  '<g class="fly">' + rect(181, 48, 3, 2, '#949789', .3) + '</g><g class="fly" style="animation-delay:-.7s">' + rect(192, 48, 2, 2, '#848e81', .3) + '</g>'
 export const fridgeOpen = (): string => {
   let body = rect(353, 36, 20, 30, '#7e8171', .5) + rect(354, 37, 18, 28, '#929381', .4)
   for (const y of [44, 52, 59]) body += line('M354 ' + y + 'h18', '#c0bba0', .55)
@@ -338,5 +339,9 @@ export const screenGlow = (i: number): string => {
   // a small halo hugging the screen, just reaching the keyboard
   return desk === undefined ? '' : `<ellipse class="glow" cx="${desk.cx}" cy="${desk.top - 5}" rx="13" ry="10" fill="url(#gc)"/>`
 }
+
+// Reuse identical furniture and door geometry without changing any placement.
+export const DEFS = '<defs>' + SPRITES + GRADIENTS + PATTERNS + CLIPS + CLUTTER_DEFS + CAFE_DEFS + SKY_DEFS + SNACK_DEFS +
+  def('officeDesk', deskShape(0, 0, 16)) + def('officePlant', plantShape(0, 0)) + def('officeDoorOpen', DOOR_OPEN) + def('cafeChair', CAFE_CHAIR) + '</defs>'
 
 

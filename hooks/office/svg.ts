@@ -37,6 +37,31 @@ export const compactSvg = (svg: string, casts: ReadonlySet<string>): string => {
     }
     svg = svg.slice(0, begin + 6) + [...definitions].filter(([key]) => used.has(key)).map(([,body]) => body).join('') + svg.slice(end)
   }
+  // Unclassed shapes have no local selector rules to override. Share their
+  // repeated paint bundles, retaining inherited colors and inline styles.
+  // Leave opacity and animation attributes alone: those control compositing.
+  const paint = / (?:fill|stroke|stroke-width|stroke-linecap|stroke-linejoin)="[^"]+"/g
+  const paints = new Map<string, number>()
+  const paintOf = (tag: string): string => / (?:class|id)=/.test(tag) ? '' : (tag.match(paint) ?? []).join('')
+  for (const match of svg.matchAll(/<(?:g|path|rect|ellipse|circle)\b[^>]*>/g)) {
+    const key = paintOf(match[0])
+    if (key !== '') paints.set(key, (paints.get(key) ?? 0) + 1)
+  }
+  const paintClasses = new Map<string, string>()
+  for (const [key, count] of paints) if ((key.length - 9) * (count - 1) > 50) paintClasses.set(key, `q${paintClasses.size}`)
+  svg = svg.replace(/<(?:g|path|rect|ellipse|circle)\b[^>]*>/g, tag => {
+    const cls = paintClasses.get(paintOf(tag))
+    return cls === undefined ? tag : tag.replace(paint, '').replace(/\s*\/?>$/, ending => ` class="${cls}"${ending}`)
+  })
+  const paintCss = [...paintClasses].map(([attrs, cls]) => `.${cls}{${[...attrs.matchAll(/ ([\w-]+)="([^"]+)"/g)].map(m => `${m[1]}:${m[2]}`).join(';')}}`).join('')
+  svg = svg.replace('</style>', paintCss + '</style>')
+  // Omitted use offsets are zero by SVG definition; equal radii are circles.
+  svg = svg.replace(/<use\b[^>]*>/g, tag => tag.replace(/ [xy]="0"/g, ''))
+  svg = svg.replace(/<ellipse\b[^>]*\/>/g, tag => {
+    const rx = tag.match(/ rx="([^"]+)"/), ry = tag.match(/ ry="([^"]+)"/)
+    return rx !== null && ry !== null && rx[1] === ry[1]
+      ? tag.replace('<ellipse', '<circle').replace(rx[0], ` r="${rx[1]}"`).replace(ry[0], '') : tag
+  })
   const counts = new Map<string, number>()
   for (const m of svg.matchAll(/ style="([^"]+)"/g)) counts.set(m[1] ?? '', (counts.get(m[1] ?? '') ?? 0) + 1)
   const shared = new Map<string, string>()
