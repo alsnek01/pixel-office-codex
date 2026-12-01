@@ -1,21 +1,23 @@
 # 토끼 사무실 (pixel-office-codex)
 
-Claude 데스크톱 앱 채팅 뒤에 까는 사무실 배경 테마.
-Claude가 하는 일에 맞춰 토끼들이 사무실을 돌아다닌다. 검색하면 서류함, 명령어를 돌리면 서버 앞, 일이 끝나면 소파로 간다.
+Claude 데스크톱 앱 채팅 뒤에 사무실 배경을 깔아 주는 테마
 
 <img src="docs/preview.png" width="100%" alt="어두운 대리석 사무실에서 토끼들이 일하고 쉬는 모습">
 
-[spaut33/claude-pixel-office](https://github.com/spaut33/claude-pixel-office) 기반.
-채팅 글씨가 잘 보이도록 사무실을 어두운 대리석 톤으로 바꾸고, 캐릭터는 모두 토끼로 새로 그렸다.
+- Claude 작업에 따라 토끼가 사무실 안을 이동
+- 채팅 글씨가 잘 보이도록 어두운 대리석 톤
+- [spaut33/claude-pixel-office](https://github.com/spaut33/claude-pixel-office) 기반, 캐릭터는 모두 토끼로 새로 그림
 
-앱에 적용한 화면. 글씨 뒤는 어둡게 흐려지고 양옆으로 사무실이 보인다.
+## 실제 화면
+
+- 글씨 뒤는 어둡고 흐리게, 양옆으로 사무실 표시
 
 <img src="docs/chat.png" width="100%" alt="데스크톱 앱 채팅 화면 뒤로 토끼 사무실이 보이는 모습">
 
 ## 창밖 풍경
 
-창밖은 PC 시계를 따라간다. 아침에 해가 뜨고, 5시 반부터 노을이 지다가 6시에 밤이 된다.
-노을 시간은 퇴근 시간이 보이도록 고정했다.
+- PC 시계에 맞춰 아침, 낮, 노을, 밤으로 변경
+- 노을은 17:30~18:00 고정 (퇴근 시간 확인용)
 
 <img src="docs/times.png" width="100%" alt="아침 8시, 오후 2시, 노을 5시 45분, 밤 9시 사무실">
 
@@ -44,29 +46,33 @@ Claude가 하는 일에 맞춰 토끼들이 사무실을 돌아다닌다. 검색
 | 메모리 읽기/저장 | 냉장고 |
 | 작업 끝 | 소파에서 휴식 |
 
-벽 보드에는 컨텍스트 사용량이 표시된다. 많이 찰수록 책상에 종이가 쌓이고, 대화가 압축되면 청소부 토끼가 와서 치운다.
+- 벽 보드에 컨텍스트 사용량 표시
+- 컨텍스트가 찰수록 책상에 종이가 쌓임, 대화 압축 시 청소부 토끼가 정리
 
 ## 설치
 
-데스크톱 앱: 프롬프트 옆 **+** → Plugins → Add marketplace에 `alsnek01/pixel-office-codex` 입력 → Add plugin.
-
-터미널:
+- 데스크톱 앱: 프롬프트 옆 **+** → Plugins → Add marketplace에 `alsnek01/pixel-office-codex` 입력 → Add plugin
+- 터미널:
 
 ```bash
 claude plugin install pixel-office-codex --marketplace alsnek01/pixel-office-codex
 ```
 
-새 채팅부터 적용된다. 원본 pixel-office와 같이 켜면 배경이 두 번 그려지므로 하나만 켠다.
+- 새 채팅부터 적용
+- 원본 pixel-office와 동시에 켜면 배경이 겹치므로 하나만 사용
 
 ## 내 캐릭터로 바꾸기
 
-`~/.claude/pixel-office/characters.png`에 캐릭터 시트를 넣으면 토끼 대신 그 그림을 쓴다.
-시트 규격은 [NOTES.md](NOTES.md) 참고. 파일이 없으면 기본 토끼.
+- `~/.claude/pixel-office/characters.png`에 캐릭터 시트를 두면 토끼 대신 사용
+- 시트 규격은 [NOTES.md](NOTES.md) 참고
+- 파일이 없으면 기본 토끼
 
 ## 참고
 
-- 인터넷 연결은 쓰지 않는다. 읽는 파일은 캐릭터 시트 하나뿐.
-- 다른 창에서 돌고 있는 Codex를 찾기 위해 세션 시작 시 PowerShell로 프로세스 목록을 한 번 확인한다.
-- Claude Code 2.1.330에서 제작.
+- 인터넷 연결 사용 안 함, 읽는 파일은 캐릭터 시트 하나
+- 다른 창의 Codex 확인을 위해 세션 시작 시 PowerShell로 프로세스 목록 1회 조회
+- Claude Code 2.1.330에서 제작
 
-라이선스: 원본을 따라 [MIT](LICENSE).
+## 라이선스
+
+[MIT](LICENSE) (원본 라이선스 유지)
