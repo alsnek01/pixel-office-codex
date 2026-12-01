@@ -15,13 +15,12 @@ import {
   SUB_SEATS,
   lengthOf,
   pointOf,
-  pointsOf,
   positionOn,
   routeBetween,
 } from './layout'
 import type { Pt } from './layout'
 import { hashOf } from './pixel'
-import { motionOf, positionAt } from './motion'
+import { motionOf, positionAt, walkingPoints } from './motion'
 import type { MovingWalker } from './motion'
 
 export const MAIN = 'main'
@@ -394,10 +393,10 @@ type Walk = Pick<OfficeWalker, 'from' | 'route' | 'departAt' | 'arriveAt'>
 const same = (a: Pt, b: Pt): boolean => a[0] === b[0] && a[1] === b[1]
 
 /** A walk from a point along vertices; a first vertex at the start is dropped. */
-const walk = (from: Pt, route: readonly string[], now: number, speed: number): Walk => {
+const walk = (from: Pt, route: readonly string[], now: number, speed: number, act: OfficeAct = 'leave'): Walk => {
   const first = route[0]
   const path = route.length > 1 && first !== undefined && same(pointOf(first), from) ? route.slice(1) : [...route]
-  const ms = Math.round((lengthOf(pointsOf(from, path)) / speed) * 1000)
+  const ms = Math.round((lengthOf(walkingPoints({ from: [from[0], from[1]], route: path, act })) / speed) * 1000)
 
   return { from: [from[0], from[1]], route: path, departAt: now, arriveAt: now + ms }
 }
@@ -405,8 +404,8 @@ const walk = (from: Pt, route: readonly string[], now: number, speed: number): W
 const speedOf = (walker: Pick<OfficeWalker, 'kind'>): number => (walker.kind === 'janitor' ? JANITOR_SPEED : SPEED)
 
 /** Turns a walker toward `to` from wherever it is, staying on the paths. */
-const reroute = (walker: OfficeWalker, to: string, now: number): Walk => {
-  const points = pointsOf(walker.from, walker.route)
+const reroute = (walker: OfficeWalker, to: string, now: number, act: OfficeAct): Walk => {
+  const points = walkingPoints(walker)
   // Use the stored duration, exactly as CSS does; rounded pixels or the nominal
   // speed accumulate a different starting point when a route is interrupted.
   const span = walker.arriveAt - walker.departAt
@@ -417,7 +416,7 @@ const reroute = (walker: OfficeWalker, to: string, now: number): Walk => {
   const speed = speedOf(walker)
 
   if (next >= points.length) {
-    return walk(at, routeBetween(destOf(walker), to), now, speed)
+    return walk(at, routeBetween(destOf(walker), to), now, speed, act)
   }
   const ahead = walker.route[next - 1] ?? destOf(walker)
   const behind = next >= 2 ? walker.route[next - 2] : undefined
@@ -425,10 +424,10 @@ const reroute = (walker: OfficeWalker, to: string, now: number): Walk => {
 
   // Heading back the way it came: turn around on the spot.
   if (behind !== undefined && onward[1] === behind) {
-    return walk(at, routeBetween(behind, to), now, speed)
+    return walk(at, routeBetween(behind, to), now, speed, act)
   }
 
-  return walk(at, onward, now, speed)
+  return walk(at, onward, now, speed, act)
 }
 
 /** Where a walker is now. */
@@ -545,7 +544,7 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number): 
           bornAt: now,
         },
         spot,
-        walk(start, isMain ? [spot.spot] : routeBetween('din', spot.spot), now, SPEED),
+        walk(start, isMain ? [spot.spot] : routeBetween('din', spot.spot), now, SPEED, spot.act),
       )
       walkers = [...walkers, born]
       isChanged = true
@@ -562,7 +561,7 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number): 
       continue
     }
     const spot = pickSpot(current, act, others)
-    let next: MovingWalker = settle(current, spot, spot.spot === destOf(current) ? walkOf(current) : reroute(current, spot.spot, now))
+    let next: MovingWalker = settle(current, spot, spot.spot === destOf(current) ? walkOf(current) : reroute(current, spot.spot, now, spot.act))
     if (spot.spot !== destOf(current)) {
       if (now >= current.arriveAt) next = { ...next, previousPose: { spot: destOf(current), act: current.act } }
       else delete next.previousPose

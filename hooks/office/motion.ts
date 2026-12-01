@@ -1,18 +1,18 @@
-// The renderer and simulation share a clock, including the final slide into a seat.
+// The renderer and simulation share a clock, including the approach to a seat.
 // Optional departure poses survive JSON persistence without changing the scene shape.
 import type { OfficeAct, OfficeWalker } from '../../types'
-import { DESKS, KITCHEN_TABLE, SOFA_SEATS, TABLE_MIRROR, TABLE_SEATS, deskOfSpot, lengthOf, pointOf, pointsOf } from './layout'
+import { DESKS, SOFA_SEATS, TABLE_SEATS, deskOfSpot, lengthOf, pointOf, pointsOf } from './layout'
 import type { Pt } from './layout'
 
-// Sitting down and standing up switch the pose at once, with no slide;
-// only walking between places is continuous.
+// The pose switches at arrival; its physical feet are reached by the last
+// walking segment, so the short crossfade never has to move the person.
 export const POSE_MS = 1
 export type MovingWalker = OfficeWalker & { previousPose?: { spot: string; act: OfficeAct } }
 export type MotionPoint = { at: number; point: Pt }
-const dest = (walker: OfficeWalker): string => walker.route[walker.route.length - 1] ?? 'din'
+const dest = (walker: Pick<OfficeWalker, 'route'>): string => walker.route[walker.route.length - 1] ?? 'din'
 
 /** Physical feet, not the aisle node: furniture keeps its existing placement. */
-export const poseOffset = (walker: OfficeWalker): Pt => {
+export const poseOffset = (walker: Pick<OfficeWalker, 'route' | 'act'>): Pt => {
   const spot = dest(walker), [x, y] = pointOf(spot), desk = deskOfSpot(spot)
   if (desk !== undefined && ['type', 'think', 'ask', 'rest'].includes(walker.act)) {
     const at = DESKS[desk]
@@ -20,18 +20,26 @@ export const poseOffset = (walker: OfficeWalker): Pt => {
   }
   const table = TABLE_SEATS[spot]
   if (table !== undefined) {
-    const left = KITCHEN_TABLE.x - 7
-    return [(table.side === 'left' ? left : TABLE_MIRROR - left) - x, 2]
+    return [table.x - x, table.y - y]
   }
   if (SOFA_SEATS[spot] !== undefined) return [0, 181 - y]
   return [0, 0]
 }
 
+/** The same physical approach is used for duration, rerouting and SVG motion. */
+export const walkingPoints = (walker: Pick<OfficeWalker, 'from' | 'route' | 'act'>): Pt[] => {
+  const points = pointsOf(walker.from, walker.route), offset = poseOffset(walker)
+  const end = points[points.length - 1] ?? walker.from
+  const feet: Pt = [end[0] + offset[0], end[1] + offset[1]]
+  if (lengthOf(points) === 0) return [feet]
+  return [...points.slice(0, -1), feet]
+}
+
 /** Absolute timestamps keep redraws, fractional arrivals and saved routes in phase. */
 export const motionOf = (walker: OfficeWalker): MotionPoint[] => {
-  const points = pointsOf(walker.from, walker.route), length = lengthOf(points)
-  const end = points[points.length - 1] ?? walker.from, offset = poseOffset(walker)
-  if (length === 0) return [{ at: walker.arriveAt, point: [end[0] + offset[0], end[1] + offset[1]] }]
+  const points = walkingPoints(walker), length = lengthOf(points)
+  const end = points[points.length - 1] ?? walker.from
+  if (length === 0) return [{ at: walker.arriveAt, point: end }]
   let along = 0
   const out = points.map((point, i) => {
     const previous = points[i - 1]
@@ -39,7 +47,7 @@ export const motionOf = (walker: OfficeWalker): MotionPoint[] => {
     return { at: walker.departAt + along / length * (walker.arriveAt - walker.departAt), point }
   })
   // Even stations without an offset keep the walking pose for the same crossfade.
-  out.push({ at: walker.arriveAt + POSE_MS, point: [end[0] + offset[0], end[1] + offset[1]] })
+  out.push({ at: walker.arriveAt + POSE_MS, point: end })
   // Graph vertices along a straight run are navigation details, not animation
   // corners. Removing equal-velocity knots is exact and keeps long janitor tours small.
   const unique = out.filter((one, i) => i === 0 || one.at !== out[i - 1]?.at)

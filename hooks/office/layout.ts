@@ -35,9 +35,9 @@ export const V: Readonly<Record<string, Pt>> = {
   rkA: [280, TOP],
   rkB: [290, TOP],
   t300: [300, TOP],
-  cof: [306, TOP],
-  frB: [346, TOP],
-  frA: [361, TOP],
+  frA: [305, TOP],
+  frB: [320, TOP],
+  cof: [366, TOP],
   m64: [64, MID],
   d0: [88, MID],
   m112: [112, MID],
@@ -57,18 +57,22 @@ export const V: Readonly<Record<string, Pt>> = {
   d7: [232, BOT],
   b270: [270, BOT],
   kw: [300, 90],
-  // The table's seats, three down each long side: the near side is reached
-  // from the kitchen aisle, the far side along the counter.
-  k1: [300, 102],
-  k2: [300, 117],
-  km: [300, 132],
-  ta: [309, 102],
-  tb: [309, 117],
-  tc: [309, 132],
+  // Two cafe tables: seats are leaves off the outer aisles, never shortcuts
+  // across a tabletop or another chair. Their vertices are the seated feet.
+  k1: [300, 105],
+  k2: [300, 120],
+  km: [300, MID],
+  k3: [300, 141],
+  ta: [319, 105],
+  tb: [319, 120],
+  tc: [355, 113],
   ke: [365, 82],
-  td: [365, 102],
-  te: [365, 117],
-  tf: [365, 132],
+  kr1: [365, 113],
+  kr2: [365, 137],
+  kr3: [365, 152],
+  td: [319, 141],
+  te: [355, 137],
+  tf: [355, 152],
   kb: [300, 196],
   sa: [323, 196],
   sb: [339, 196],
@@ -79,7 +83,7 @@ export const V: Readonly<Record<string, Pt>> = {
 // Straight walkable runs; neighbours in a run are joined both ways.
 const RUNS: readonly (readonly string[])[] = [
   ['din', 'dr', 't64'],
-  ['t64', 't112', 'shA', 'shB', 't160', 'cbA', 'cbB', 't208', 't270', 'rkA', 'rkB', 't300', 'cof', 'frB', 'frA', 'ke'],
+  ['t64', 't112', 'shA', 'shB', 't160', 'cbA', 'cbB', 't208', 't270', 'rkA', 'rkB', 't300', 'frA', 'frB', 'ke', 'cof'],
   ['m64', 'd0', 'm112', 'd1', 'm160', 'd2', 'm208', 'd3', 'm270'],
   ['b64', 'd4', 'b112', 'd5', 'b160', 'd6', 'b208', 'd7', 'b270'],
   ['t64', 'm64', 'b64'],
@@ -87,11 +91,14 @@ const RUNS: readonly (readonly string[])[] = [
   ['t160', 'm160', 'b160'],
   ['t208', 'm208', 'b208'],
   ['t270', 'm270', 'b270'],
-  ['t300', 'kw', 'k1', 'k2', 'km', 'kb'],
+  ['t300', 'kw', 'k1', 'k2', 'km', 'k3', 'kb'],
   ['k1', 'ta'],
   ['k2', 'tb'],
-  ['km', 'tc'],
-  ['ke', 'td', 'te', 'tf'],
+  ['k3', 'td'],
+  ['ke', 'kr1', 'kr2', 'kr3'],
+  ['kr1', 'tc'],
+  ['kr2', 'te'],
+  ['kr3', 'tf'],
   ['kb', 'sa', 'sb', 'glA', 'glB'],
   ['m270', 'km'],
   ['b270', 'kb'],
@@ -250,26 +257,30 @@ export const STATIONS = {
   fridge: ['frA', 'frB'],
 } as const
 
-/** The kitchen table, its long side down the room: its top's corner and size. */
-export const KITCHEN_TABLE = { x: 329, y: 92, w: 16, h: 40 } as const
+/** Round cafe tops in perspective: center and radii; the floor is 10px below. */
+export const KITCHEN_TABLES = [
+  { x: 337, y: 103, rx: 17, ry: 12 },
+  { x: 337, y: 139, rx: 17, ry: 12 },
+] as const
 
-/** Twice the table's middle: the right side draws the left mirrored, x to MIRROR - x. */
-export const TABLE_MIRROR = KITCHEN_TABLE.x * 2 + KITCHEN_TABLE.w
-
-export type TableSeat = { side: 'left' | 'right'; y: number }
+export type TableSeat = { side: 'left' | 'right'; x: number; y: number; table: 0 | 1 }
+const tableSeat = (spot: string, side: TableSeat['side'], table: 0 | 1): TableSeat => {
+  const [x, y] = pointOf(spot)
+  return { side, x, y, table }
+}
 
 /** Kitchen seats: the table's six (a side and the floor line of the row), the sofa's two, the coffee machine. */
 export const TABLE_SEATS: Readonly<Record<string, TableSeat>> = {
-  ta: { side: 'left', y: 102 },
-  tb: { side: 'left', y: 117 },
-  tc: { side: 'left', y: 132 },
-  td: { side: 'right', y: 102 },
-  te: { side: 'right', y: 117 },
-  tf: { side: 'right', y: 132 },
+  ta: tableSeat('ta', 'left', 0),
+  tb: tableSeat('tb', 'left', 0),
+  tc: tableSeat('tc', 'right', 0),
+  td: tableSeat('td', 'left', 1),
+  te: tableSeat('te', 'right', 1),
+  tf: tableSeat('tf', 'right', 1),
 }
 export const SOFA_SEATS: Readonly<Record<string, number>> = { sa: 323, sb: 339 }
 // Claude takes the right sofa seat first: the left one is at the message box's edge.
-// The table fills face to face from the top row.
+// Keep the existing seat preference, alternating between the two tables.
 export const MAIN_SEATS: readonly string[] = ['sb', 'sa', 'ta', 'td', 'tb', 'te', 'tc', 'tf', 'cof']
 export const SUB_SEATS: readonly string[] = ['ta', 'td', 'tb', 'te', 'tc', 'tf', 'sb', 'sa', 'cof']
 
@@ -283,7 +294,8 @@ export const SPARE_SPOTS: readonly string[] = ['m160', 'b112', 'm64', 'b208', 'm
 export const JANITOR_ROUTE: readonly string[] = [
   'din', 'dr', 't64', 't112', 't160', 't208', 't270', 'm270', 'd3', 'm208', 'd2', 'm160', 'd1', 'm112', 'd0',
   'm64', 'b64', 'd4', 'b112', 'd5', 'b160', 'd6', 'b208', 'd7', 'b270', 'kb', 'sa', 'sb', 'kb', 'km', 'k2', 'k1',
-  'kw', 't300', 'cof', 'ke', 'tf', 'ke', 'cof', 't300', 't270', 't208', 't160', 't112', 't64', 'dr', 'din',
+  'kw', 't300', 'frA', 'frB', 'ke', 'cof', 'ke', 'kr1', 'kr2', 'kr3', 'kr2', 'kr1', 'ke', 'frB', 'frA',
+  't300', 't270', 't208', 't160', 't112', 't64', 'dr', 'din',
 ]
 
 // Paper piles that appear as the context window fills: where, what, and at
@@ -319,8 +331,8 @@ export const CLUTTER: readonly Clutter[] = [
   { x: 208, y: 164, kind: 'tower', at: 89 },
   { x: 160, y: 202, kind: 'box', at: 93 },
   { x: 278, y: 198, kind: 'box', at: 95 },
-  { x: 312, y: 150, kind: 'stack', at: 90 },
+  { x: 307, y: 156, kind: 'stack', at: 90 },
   { x: 333, y: 104, kind: 'pages', at: 86, onTable: true },
-  { x: 334, y: 119, kind: 'pages', at: 94, onTable: true },
-  { x: 346, y: 156, kind: 'boxes', at: 97 },
+  { x: 333, y: 140, kind: 'pages', at: 94, onTable: true },
+  { x: 346, y: 215, kind: 'boxes', at: 97 },
 ]

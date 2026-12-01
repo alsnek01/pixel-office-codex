@@ -10,7 +10,6 @@ import {
   NIGHT_LIGHTS,
   ROOM,
   STICKY_SPOTS,
-  TABLE,
   atTable,
   clutterAt,
   doorOpen,
@@ -472,11 +471,9 @@ export const renderOffice = (scene: OfficeScene, now: number, opts: { dark?: boo
     if (pose !== undefined) {
       let body = characters.draw(pose.body, walker)
       if (resting) body = `<g class="resting" style="${snackStyle(walker.id, now)}">${body}</g>`
-      const offset = poseOffset(walker)
       const hasWalk = lengthOf(pointsOf(walker.from, walker.route)) > 0
       if (hasWalk && now < walker.arriveAt + POSE_MS) {
-        css += `@keyframes k${i}p{from{transform:translate(${-offset[0]}px,${-offset[1]}px)}to{transform:translate(0px,0px)}}`
-        body = `<g style="animation:k${i}p ${POSE_MS}ms linear ${ms(walker.arriveAt - now)} both"><g style="animation:fi ${POSE_MS}ms linear ${ms(walker.arriveAt - now)} both">${body}</g></g>`
+        body = `<g style="animation:fi ${POSE_MS}ms linear ${ms(walker.arriveAt - now)} both">${body}</g>`
       }
       if (walker.bornAt !== undefined && now < walker.bornAt + 400) {
         body = `<g style="animation:fi 400ms ease-out ${ms(walker.bornAt - now)} both">${body}</g>`
@@ -484,7 +481,7 @@ export const renderOffice = (scene: OfficeScene, now: number, opts: { dark?: boo
       layer.push({ y: pose.y, svg: `<g${style}>${body}</g>` })
       if (pose.snack !== undefined && pose.snack !== '') {
         let bite = `<g style="${snackStyle(walker.id, now)}">${pose.snack}</g>`
-        if (hasWalk && now < walker.arriveAt + POSE_MS) bite = `<g style="animation:k${i}p ${POSE_MS}ms linear ${ms(walker.arriveAt - now)} both"><g style="animation:fi ${POSE_MS}ms linear ${ms(walker.arriveAt - now)} both">${bite}</g></g>`
+        if (hasWalk && now < walker.arriveAt + POSE_MS) bite = `<g style="animation:fi ${POSE_MS}ms linear ${ms(walker.arriveAt - now)} both">${bite}</g>`
         if (walker.bornAt !== undefined && now < walker.bornAt + 400) bite = `<g style="animation:fi 400ms ease-out ${ms(walker.bornAt - now)} both">${bite}</g>`
         over += `<g${style}>${bite}</g>`
       }
@@ -527,7 +524,7 @@ export const renderOffice = (scene: OfficeScene, now: number, opts: { dark?: boo
   const brewer = people.find(walker => destOf(walker) === 'cof')
   back += searcher === undefined ? '' : showFrom(searcher.arriveAt, now, drawerOpen())
   back += globeLand(people.some(walker => isAt(walker, ['glA', 'glB'], 'web')))
-  back += brewer === undefined ? '' : showFrom(brewer.arriveAt, now, steamAt(303, 36))
+  back += brewer === undefined ? '' : showFrom(brewer.arriveAt, now, steamAt(363, 36))
 
   // The fridge: open while someone looks inside; a new sticky goes up once they are there.
   const fridger = people.find(walker => isAt(walker, ['frA'], 'memory'))
@@ -563,7 +560,6 @@ export const renderOffice = (scene: OfficeScene, now: number, opts: { dark?: boo
     back,
     paper(scene, janitor, now, false),
     bodies,
-    TABLE,
     front,
     paper(scene, janitor, now, true),
     `<path class="night nt" d="M0 ${-TITLE_BAR}h${W}v${H + TITLE_BAR}h-${W}z"/>`,

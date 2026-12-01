@@ -1,6 +1,6 @@
 // Original vector studio: static furniture and shared toon symbols are built once.
 // Coordinates and feet anchors follow layout.ts; only drawing changes here.
-import { DESKS, GLOBE, H, KITCHEN_TABLE, TABLE_MIRROR, TABLE_SEATS, TITLE_BAR, W, WALL_BOTTOM } from './layout'
+import { DESKS, GLOBE, H, KITCHEN_TABLES, TABLE_SEATS, TITLE_BAR, W, WALL_BOTTOM } from './layout'
 import type { ClutterKind, TableSeat } from './layout'
 import { BUNNY_SPRITES } from './bunny'
 import { SKY_DEFS, skyAt, skyCss } from './sky'
@@ -120,9 +120,22 @@ const clutterShape = (x: number, y: number, kind: ClutterKind): string => {
 
 const CLUTTER_KINDS: readonly ClutterKind[] = ['pages', 'stack', 'tower', 'box', 'boxes', 'ball', 'sheets']
 const CLUTTER_DEFS = CLUTTER_KINDS.map(kind => def('pile-' + kind, clutterShape(0, 0, kind))).join('')
+const CAFE_TABLES = KITCHEN_TABLES.map(({ x, y, rx, ry }) =>
+  ellipse(x, y + 13, rx + 1, 2.4, '#0e1820', ' opacity=".55"') +
+  ellipse(x, y + 12, 5, 1.8, '#171f24') + line('M' + x + ' ' + (y + 3) + 'v9', '#40494a', 2) +
+  ellipse(x, y + 2, rx + .5, ry + .5, '#1c272e') + ellipse(x, y, rx, ry, 'url(#stone)') +
+  line('M' + (x - 10) + ' ' + (y - 3) + 'q5 4 8 2t7 5m-7-5 2-5', '#7a817d', .4, ' opacity=".38"') +
+  line('M' + (x - 10) + ' ' + (y + 7) + 'q10 6 20 0', '#8a785b', .4)
+).join('')
+// Only knees belong behind the near rim; heads must remain above the top.
+const kneeClip = (seat: TableSeat): string => 'cafe-knees-' + seat.x + '-' + seat.y
+const CAFE_DEFS = def('cafe-tables', CAFE_TABLES) + Object.values(TABLE_SEATS).map(seat =>
+  '<clipPath id="' + kneeClip(seat) + '">' + rect(seat.x - 8, seat.y - 5, 16, 9, '#fff') + '</clipPath>'
+).join('')
+const TABLE = use('cafe-tables')
 /** Place a shared pile symbol at its original bottom-left anchor. */
 export const clutterAt = (x: number, y: number, kind: ClutterKind): string => use('pile-' + kind, x, y)
-export const DEFS = '<defs>' + SPRITES + GRADIENTS + PATTERNS + CLIPS + CLUTTER_DEFS + SKY_DEFS + SNACK_DEFS + '</defs>'
+export const DEFS = '<defs>' + SPRITES + GRADIENTS + PATTERNS + CLIPS + CLUTTER_DEFS + CAFE_DEFS + SKY_DEFS + SNACK_DEFS + '</defs>'
 
 // ---------------------------------------------------------------- room
 const windowAt = (x: number, night: boolean): string => {
@@ -162,11 +175,11 @@ const deskAt = (left: number, top: number, cx: number, decor: string): string =>
   line('M' + cx + ' ' + top + 'v2.5m-3 0h6', '#788083', .7) +
   rect(cx - 5.5, top + 5, 11, 2.8, '#5e686b', .5) + line('M' + (cx - 4.5) + ' ' + (top + 6) + 'h9', '#90968e', .4) +
   ellipse(cx + 8.5, top + 6.4, 1.1, 1.5, '#757e7b') + deskDecor(left, top, decor)
-const mirrored = (svg: string): string => '<g transform="translate(' + TABLE_MIRROR + ' 0) scale(-1 1)">' + svg + '</g>'
+const atSeat = (seat: TableSeat, svg: string): string => '<g transform="translate(' + seat.x + ' ' + seat.y + ') scale(' + (seat.side === 'left' ? 1 : -1) + ' 1)">' + svg + '</g>'
 const chairAt = (seat: TableSeat): string => {
-  const x = KITCHEN_TABLE.x - 14, y = seat.y - 12
-  const body = line('M' + (x + 1) + ' ' + (y + 8) + 'v7m10-7v7', '#171f24', .8) + rect(x + 1, y + 6, 11, 5.2, '#555a50', 1.7) + rect(x, y, 2.6, 10.5, '#697064', 1.2) + line('M' + (x + .7) + ' ' + (y + 1) + 'v7', '#8a8978', .3)
-  return seat.side === 'left' ? body : mirrored(body)
+  // The approach ends just in front of the legs, at the bunny's feet.
+  return atSeat(seat, line('M-6-6v5M4-6v5', '#171f24', .8) + rect(-6, -8, 11, 5.2, '#555a50', 1.7) +
+    rect(-7, -14, 2.6, 10.5, '#697064', 1.2) + line('M-6.3-13v7', '#8a8978', .3))
 }
 const pendant = (x: number, y: number): string => line('M' + x + ' -12V' + (y - 4), '#151d22', .55) +
   path('M' + (x - 7) + ' ' + y + 'q1-5 7-5t7 5Z', '#4b4841') + ellipse(x, y, 7, 1, '#968366') + ellipse(x, y + .3, 5.6, .5, '#c4a779')
@@ -211,18 +224,19 @@ const room = (): string => {
   body += rect(268, 22, 20, 46, '#141d24', 1.4) + rect(269, 23, 18, 43, '#2e373e', 1) + line('M269 24h18', '#6a6b63', .45)
   for (const y of [28, 34, 40, 46, 52, 58]) body += rect(270, y, 16, 5, '#1d2931', .5) + line('M278 ' + (y + 1.5) + 'h6m-6 1.6h6', '#3f4b52', .5)
   // Kitchen counter, sink, espresso machine and matte-black fridge.
-  body += rect(295, 37, 54, 31, '#252b2d', .6) + rect(296, 38, 52, 10, 'url(#stone)', .8) + line('M298 39l12 2 13-1 9 3 14-2', '#738087', .3, ' opacity=".45"')
-  for (let i = 0; i < 4; i += 1) body += rect(297 + i * 13, 49, 12, 17, 'url(#walnut)', .3) + line('M' + (300 + i * 13) + ' 53v4', '#9b8668', .45)
-  body += rect(318, 39, 14, 6, '#697474', 1.5) + rect(319, 40, 12, 4, '#38464a', 1.2) + line('M325 39v-5q0-3-3-1', '#a6a18f', .8) +
-    rect(299, 24, 12, 20, '#1a242b', 1) + rect(300, 25, 10, 9, '#454f51', .8) + rect(301, 29, 8, 3.5, '#9a9687', .5) + rect(302, 35, 6, 6, '#111a22', .4) + use('mugS', 303, 38) +
-    rect(334, 30, 14, 14, '#414b4d', 1) + rect(336, 33, 7, 7, '#15222a', .7) + line('M345 34v5', '#a1937a', .5) +
-    rect(352, 16, 22, 52, '#141d23', 1.6) + rect(353, 17, 20, 50, '#283237', 1.2) + line('M354 18h18M353 35.5h20', '#535c5c', .45) +
-    line('M355.5 24v8M355.5 40v11', '#a79a80', .6) + rect(362, 46, 5, 6, '#8e9386', .3) + line('M363 48h3m-3 1.2h2', '#576761', .35) +
+  body += rect(321, 37, 54, 31, '#252b2d', .6) + rect(322, 38, 52, 10, 'url(#stone)', .8) + line('M324 39l12 2 13-1 9 3 14-2', '#738087', .3, ' opacity=".45"')
+  for (let i = 0; i < 4; i += 1) body += rect(323 + i * 13, 49, 12, 17, 'url(#walnut)', .3) + line('M' + (326 + i * 13) + ' 53v4', '#9b8668', .45)
+  body += rect(337, 39, 14, 6, '#697474', 1.5) + rect(338, 40, 12, 4, '#38464a', 1.2) + line('M344 39v-5q0-3-3-1', '#a6a18f', .8) +
+    rect(359, 24, 12, 20, '#1a242b', 1) + rect(360, 25, 10, 9, '#454f51', .8) + rect(361, 29, 8, 3.5, '#9a9687', .5) + rect(362, 35, 6, 6, '#111a22', .4) + use('mugS', 363, 38) +
+    rect(322, 30, 14, 14, '#414b4d', 1) + rect(324, 33, 7, 7, '#15222a', .7) + line('M333 34v5', '#a1937a', .5) +
+    rect(296, 16, 22, 52, '#141d23', 1.6) + rect(297, 17, 20, 50, '#283237', 1.2) + line('M298 18h18M297 35.5h20', '#535c5c', .45) +
+    line('M299.5 24v8M299.5 40v11', '#a79a80', .6) + rect(306, 46, 5, 6, '#8e9386', .3) + line('M307 48h3m-3 1.2h2', '#576761', .35) +
     rect(329, 2, 4, 2, '#343d40', .2) + rect(312, 4, 38, 24, '#111d24', 1.5) + rect(313, 5, 36, 22, '#3a4547', 1)
   for (const desk of DESKS) body += deskAt(desk.left, desk.top, desk.cx, desk.decor)
   body += rect(252, 150, 9, 10, '#2d3a3f', 1.2) + ellipse(256.5, 151, 4, 1.2, '#16242b') + line('M254 154v4m2-4v4m2-4v4', '#52605e', .35)
   body += plantAt(46, 88) + plantAt(284, 108) + plantAt(372, 154)
   for (const seat of Object.values(TABLE_SEATS)) body += chairAt(seat)
+  body += TABLE
   body += ellipse(331, 188, 22, 3.2, '#111a20', ' opacity=".6"') + line('M314 184v6m34-6v6', '#968568', .8) +
     rect(310, 158, 42, 30, '#343e35', 3) + rect(312, 159, 38, 17, 'url(#velvet)', 3.5) +
     rect(316, 171, 14.6, 8, '#646957', 2.2) + rect(331.4, 171, 14.6, 8, '#5e6453', 2.2) + rect(316, 179, 30, 6, '#4c5546', 1.5) +
@@ -236,22 +250,16 @@ const room = (): string => {
 }
 export const ROOM = room()
 
-/** Table keeps the original overlay layer, hiding seated knees. */
-export const TABLE = (() => {
-  const { x, y, w, h } = KITCHEN_TABLE
-  return ellipse(x + w / 2, y + h + 10, w / 2 + 2, 2, '#0e1820', ' opacity=".55"') +
-    line('M' + (x + 2) + ' ' + (y + h) + 'v12m' + (w - 4) + '-12v12', '#171f24', 1.2) +
-    rect(x - 1, y - 1, w + 2, h + 6, '#1c272e', 1.7) + rect(x, y, w, h, 'url(#stone)', 1.4) +
-    line('M' + (x + 1) + ' ' + (y + 7) + 'q5 5 8 4t6 7m-5-4-4 11 3 6', '#7a817d', .4, ' opacity=".38"') +
-    line('M' + (x + 1) + ' ' + (y + h + 1) + 'h' + (w - 2), '#8a785b', .4)
-})()
+/** Knee overlays share their sitter's depth, below the next chair's face. */
 export const atTable = (seat: TableSeat, snack = false): { body: string; front: string; snack: string } => {
-  const top = seat.y - 19
-  const person = use('kS', KITCHEN_TABLE.x - 15, top)
-  const bite = snack ? use('snackSide', KITCHEN_TABLE.x - 15, top) : ''
-  const mugX = TABLE_MIRROR - KITCHEN_TABLE.x - 6
-  const mug = use('mugS', mugX, top + 10) + steamAt(mugX + 1, top + 8)
-  return seat.side === 'left' ? { body: person, front: mirrored(mug), snack: bite } : { body: mirrored(person), front: mug, snack: mirrored(bite) }
+  const table = KITCHEN_TABLES[seat.table]
+  const mugX = table.x + (seat.side === 'left' ? -8 : 5)
+  const mugY = Math.max(table.y - 3, Math.min(table.y + 3, seat.y - 10))
+  return {
+    body: atSeat(seat, use('kS', -8, -21)) + '<g clip-path="url(#' + kneeClip(seat) + ')">' + TABLE + '</g>',
+    front: use('mugS', mugX, mugY) + steamAt(mugX + 1, mugY - 2),
+    snack: snack ? atSeat(seat, use('snackSide', -8, -21)) : '',
+  }
 }
 export const GLOWING = WINDOW_NIGHT + rect(61, 9, 14, 5, '#527e69', .5) + line('M64 11.5h7m-2-1 2 1-2 1', '#c0cbb1', .5) +
   '<g class="night">' + line('M7 3.5h370', '#ba9667', .45, ' opacity=".65"') + ellipse(337, 78.2, 5.5, .6, '#d8b981') + ellipse(29, 12.2, 5.5, .6, '#c6a773') + ellipse(252, 14.2, 5.5, .6, '#c6a773') + '</g>' +
@@ -273,12 +281,12 @@ export const fridgeOpen = (): string => {
     rect(373, 35, 5, 33, '#27333a', .6) + rect(374, 36, 3, 31, '#63726d', .3) + line('M374 45h3m-3 8h3m-3 8h3', '#a8ac95', .5) +
     rect(375, 41, 1.4, 4, '#a68d68', .3) + rect(374.5, 49, 1.3, 4, '#687d55', .3) + rect(376, 50, 1, 3, '#b7b7a0', .3) +
     '<g class="pk">' + rect(362, 39, 3, 1, '#5a635e', .2) + rect(362, 40, 3, 4, '#b39a63', .7) + '</g>'
-  return body
+  return '<g transform="translate(-56 0)">' + body + '</g>'
 }
-export const fridgeLight = (): string => ellipse(363, 52, 16, 20, 'url(#gf)', ' class="glow"')
-export const STICKY_SPOTS: readonly (readonly [number, number])[] = [[358, 21], [367, 22], [362, 27], [357, 28], [368, 29], [363, 20]]
+export const fridgeLight = (): string => ellipse(307, 52, 16, 20, 'url(#gf)', ' class="glow"')
+export const STICKY_SPOTS: readonly (readonly [number, number])[] = [[302, 21], [307, 20], [306, 27], [301, 28], [312, 29], [299, 17]]
 export const stickyAt = (i: number): string => {
-  const [x, y] = STICKY_SPOTS[i % STICKY_SPOTS.length] ?? [358, 21]
+  const [x, y] = STICKY_SPOTS[i % STICKY_SPOTS.length] ?? [302, 21]
   const color = ['#b3a06a', '#ab8590', '#819879', '#859eaa'][i % 4] ?? '#b3a06a'
   return path('M' + x + ' ' + y + 'h4v3l-1 1h-3Z', color) + line('M' + (x + .7) + ' ' + (y + 1.1) + 'h2.5m-2.5 1h1.6', '#4c5553', .25) + path('M' + (x + 3) + ' ' + (y + 3) + 'h1l-1 1Z', '#ced0b0')
 }
