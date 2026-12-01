@@ -4,7 +4,7 @@ import type { OfficeAct, OfficeWalker } from '../../types'
 import { DESKS, KITCHEN_TABLE, SOFA_SEATS, TABLE_MIRROR, TABLE_SEATS, deskOfSpot, lengthOf, pointOf, pointsOf } from './layout'
 import type { Pt } from './layout'
 
-// Sitting down and standing up switch the pose at once (the user did not want a slide);
+// Sitting down and standing up switch the pose at once, with no slide;
 // only walking between places is continuous.
 export const POSE_MS = 1
 export type MovingWalker = OfficeWalker & { previousPose?: { spot: string; act: OfficeAct } }
