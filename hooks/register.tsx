@@ -42,7 +42,7 @@ const fieldOf = (input: object, key: string): string | undefined => {
 // Change a tag when that value's fields change: it declines what an earlier
 // version stored, which outlives a reload.
 const intentAtom = atom({ plugin: 'pixel-office-codex', key: 'intent' } as const, emptyIntent(), { shape: 'intent-1' })
-const sceneAtom = atom({ plugin: 'pixel-office-codex', key: 'scene' } as const, emptyScene(), { shape: 'scene-7' })
+const sceneAtom = atom({ plugin: 'pixel-office-codex', key: 'scene' } as const, emptyScene(), { shape: 'scene-8' })
 
 // One change at a time: each job reads, changes and writes the state, and the
 // next starts only when it is done, so events and the tick never race.

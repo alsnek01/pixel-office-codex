@@ -2,6 +2,10 @@
 
 Each version is a git tag (`vX.Y.Z`) and a GitHub release. Pin the one you have reviewed.
 
+## 0.10.1 — 2026-12-01
+
+- 휴게실 원형 테이블을 조금 작게 하고 위로 올려 카운터·테이블·소파 사이 간격을 고르게 맞춤 (scene-8).
+
 ## 0.10.0 — 2026-12-01
 
 - 위쪽 벽의 작은 창 2개와 그림을 6칸짜리 통창으로 교체, 창밖 도시 풍경을 넓게 이어서 그림.

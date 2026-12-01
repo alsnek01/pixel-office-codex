@@ -59,20 +59,20 @@ export const V: Readonly<Record<string, Pt>> = {
   kw: [300, 90],
   // Two cafe tables: seats are leaves off the outer aisles, never shortcuts
   // across a tabletop or another chair. Their vertices are the seated feet.
-  k1: [300, 105],
-  k2: [300, 120],
-  km: [300, MID],
-  k3: [300, 141],
-  ta: [319, 105],
-  tb: [319, 120],
-  tc: [355, 113],
+  k1: [300, 97],
+  k2: [300, 112],
+  km: [300, 120],
+  k3: [300, 135],
+  ta: [321, 97],
+  tb: [321, 112],
+  tc: [353, 105],
   ke: [365, 82],
-  kr1: [365, 113],
-  kr2: [365, 137],
-  kr3: [365, 152],
-  td: [319, 141],
-  te: [355, 137],
-  tf: [355, 152],
+  kr1: [365, 105],
+  kr2: [365, 131],
+  kr3: [365, 146],
+  td: [321, 135],
+  te: [353, 131],
+  tf: [353, 146],
   kb: [300, 196],
   sa: [323, 196],
   sb: [339, 196],
@@ -258,9 +258,10 @@ export const STATIONS = {
 } as const
 
 /** Round cafe tops in perspective: center and radii; the floor is 10px below. */
+// Leave about 13px between the counter, table silhouettes and sofa back.
 export const KITCHEN_TABLES = [
-  { x: 337, y: 103, rx: 17, ry: 12 },
-  { x: 337, y: 139, rx: 17, ry: 12 },
+  { x: 337, y: 93, rx: 15, ry: 10 },
+  { x: 337, y: 131, rx: 15, ry: 10 },
 ] as const
 
 export type TableSeat = { side: 'left' | 'right'; x: number; y: number; table: 0 | 1 }
@@ -331,8 +332,8 @@ export const CLUTTER: readonly Clutter[] = [
   { x: 208, y: 164, kind: 'tower', at: 89 },
   { x: 160, y: 202, kind: 'box', at: 93 },
   { x: 278, y: 198, kind: 'box', at: 95 },
-  { x: 307, y: 156, kind: 'stack', at: 90 },
-  { x: 333, y: 104, kind: 'pages', at: 86, onTable: true },
-  { x: 333, y: 140, kind: 'pages', at: 94, onTable: true },
+  { x: 307, y: 147, kind: 'stack', at: 90 },
+  { x: 333, y: 94, kind: 'pages', at: 86, onTable: true },
+  { x: 333, y: 132, kind: 'pages', at: 94, onTable: true },
   { x: 346, y: 215, kind: 'boxes', at: 97 },
 ]
