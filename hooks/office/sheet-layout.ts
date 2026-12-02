@@ -1,5 +1,7 @@
-/** The only file the user edits, under the home folder; read once when a new session starts. */
-export const CHARACTER_SHEET_FILE = '.claude/pixel-office/characters.png'
+/** Local character sources, read once per session. */
+export const OVERRIDE_DIR = '.claude/pixel-office/override-characters'
+export const CHARACTER_SHEET_FILE = 'characters.png'
+export const CHARACTER_ID = /^[a-z][a-z0-9_-]{0,47}$/
 
 // Four pixels per room unit, with padding for hair, outlines and walking feet.
 // The existing sprite origin stays (0, 0); its feet remain at (8, 21).

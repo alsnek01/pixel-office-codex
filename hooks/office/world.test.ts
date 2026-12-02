@@ -34,6 +34,47 @@ import { STATIONS } from './layout'
 
 const MEMORY = '/Users/me/.claude/projects/-Users-me-app/memory/notes.md'
 
+Deno.test('the override cast rotates its cafe visitors while the office is quiet', () => {
+  const roster = Array.from({ length: 9 }, (_, i) => 'cast-' + i)
+  const intent = ensureMain(emptyIntent(), 0)
+  let scene = emptyScene()
+  const seen = new Set<string>()
+  for (let now = 0; now < 600_000; now += 1000) {
+    scene = advance(scene, intent, now, roster).scene
+    assert.ok(scene.walkers.filter(one => one.visitUntil !== undefined).length <= 1)
+    const appearances = scene.walkers.map(one => one.appearance)
+    assert.equal(new Set(appearances).size, appearances.length)
+    for (const one of scene.walkers) {
+      assert.ok(one.appearance)
+      if (one.appearance !== undefined) seen.add(one.appearance)
+    }
+  }
+  assert.equal(seen.size, roster.length)
+  const plain = advance(scene, intent, 600_000).scene
+  assert.equal(plain.rotation, undefined)
+  assert.equal(plain.walkers.length, 1)
+  assert.equal(plain.walkers[0]?.appearance, undefined)
+})
+
+Deno.test('an arriving worker takes over a seated visitor before using a fallback bunny', () => {
+  const roster = ['one', 'two']
+  let intent = ensureMain(emptyIntent(), 0)
+  let scene = advance(emptyScene(), intent, 0, roster).scene
+  scene = advance(scene, intent, 6000, roster).scene
+  const visitor = scene.walkers.find(one => one.visitUntil !== undefined)
+  assert.ok(visitor?.appearance)
+  const now = (visitor?.arriveAt ?? 0) + 500
+  intent = toolStarted(spawned(intent, 'agent-1', 'Agent 1', now), 'agent-1', 'call-1', 'type', now)
+  scene = advance(scene, intent, now, roster).scene
+  const assigned = scene.walkers.find(one => one.id === 'agent-1')
+  assert.equal(assigned?.appearance, visitor?.appearance)
+  assert.equal(scene.walkers.some(one => one.id === visitor?.id), false)
+  intent = toolStarted(spawned(intent, 'agent-2', 'Agent 2', now), 'agent-2', 'call-2', 'type', now)
+  scene = advance(scene, intent, now, roster).scene
+  assert.equal(scene.walkers.find(one => one.id === 'agent-2')?.appearance, undefined)
+  assert.equal(scene.walkers.find(one => one.id === 'agent-1')?.appearance, assigned?.appearance)
+})
+
 const worker = (change: Partial<OfficeWorker> = {}): OfficeWorker => ({
   kind: 'main',
   title: 'Claude',

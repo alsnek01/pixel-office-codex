@@ -35,6 +35,13 @@ const IDLE_MS = 8000
 const DWELL_MS = 1200
 /** The shortest stay at a station: long enough to see the drawer open. */
 const STATION_DWELL_MS = 2000
+const FIRST_VISIT_MS = 3000
+const VISIT_PAUSE_MS = 4500
+const VISIT_PAUSE_JITTER_MS = 7000
+const VISIT_RETRY_MS = 12_000
+const VISIT_REST_MS = 12_000
+const VISIT_REST_JITTER_MS = 16_000
+const MAX_OCCUPANTS_FOR_VISIT = 2
 
 export const emptyIntent = (): OfficeIntent => ({ workers: {} })
 export const emptyScene = (): OfficeScene => ({ walkers: [] })
@@ -481,29 +488,76 @@ const sameWalker = (a: OfficeWalker, b: OfficeWalker): boolean => {
   return JSON.stringify(a, keys) === JSON.stringify(b, keys)
 }
 
+const rotationOf = (
+  previous: OfficeScene['rotation'], roster: ReadonlySet<string>, now: number,
+): OfficeScene['rotation'] => {
+  if (roster.size === 0) return undefined
+  if (previous?.order.length === roster.size && previous.order.every(key => roster.has(key))) return previous
+  const known = previous?.order.filter(key => roster.has(key)) ?? []
+  const newKeys = [...roster].filter(key => !known.includes(key))
+  newKeys.sort((a, b) => hashOf(a + now) - hashOf(b + now))
+  const firstVisit = now + FIRST_VISIT_MS + hashOf(String(now)) % FIRST_VISIT_MS
+  return { order: [...newKeys, ...known], nextVisitAt: previous?.nextVisitAt ?? firstVisit }
+}
+
 /**
  * One step of the office: workers that want elsewhere set off, arrivals at the
  * door leave, the janitor comes and goes. Returns the scene itself when nothing
  * moved, and the ids of the workers who went home.
  */
-export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number): { scene: OfficeScene; departed: string[] } => {
+export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, roster: readonly string[] = []): { scene: OfficeScene; departed: string[] } => {
   const departed: string[] = []
   let isChanged = false
   let walkers: OfficeWalker[] = []
   let { janitor, cleanedAt } = scene
+  const availableCast = new Set(roster)
+  let rotation = rotationOf(scene.rotation, availableCast, now)
+  const castChanged = rotation !== scene.rotation
+  const pauseAfterVisit = (id: string): void => {
+    if (rotation !== undefined) rotation = { ...rotation, nextVisitAt: now + VISIT_PAUSE_MS + hashOf(id) % VISIT_PAUSE_JITTER_MS }
+  }
+  const takeAppearance = (): string | undefined => {
+    if (rotation === undefined) return undefined
+    const inUse = new Set(walkers.map(walker => walker.appearance))
+    const choice = rotation.order.find(key => !inUse.has(key))
+    if (choice !== undefined) rotation = { ...rotation, order: [...rotation.order.filter(key => key !== choice), choice] }
+    return choice
+  }
 
-  for (const walker of scene.walkers) {
+  for (let walker of scene.walkers) {
     const isHome = walker.act === 'leave' && destOf(walker) === 'din' && now >= walker.arriveAt
 
     if (walker.kind === 'janitor' && now >= walker.arriveAt) {
       janitor = undefined
       cleanedAt = now
       isChanged = true
+    } else if (walker.visitUntil !== undefined && (isHome || walker.appearance === undefined || !availableCast.has(walker.appearance))) {
+      pauseAfterVisit(walker.id)
+      isChanged = true
     } else if (walker.kind !== 'janitor' && isHome) {
       departed.push(walker.id)
       isChanged = true
     } else {
+      if (walker.appearance !== undefined && !availableCast.has(walker.appearance)) {
+        walker = without(walker, 'appearance')
+        isChanged = true
+      }
+      if (walker.visitUntil !== undefined && now >= walker.visitUntil && walker.act !== 'leave') {
+        const next: MovingWalker = settle(walker, { spot: 'din', act: 'leave' }, reroute(walker, 'din', now, 'leave'))
+        next.previousPose = { spot: destOf(walker), act: walker.act }
+        walker = next
+        isChanged = true
+      }
       walkers.push(walker)
+    }
+  }
+
+  if (castChanged && rotation !== undefined) {
+    // Reserve the already visible crew's appearances before any new arrivals.
+    for (const [i, walker] of walkers.entries()) {
+      if (walker.appearance !== undefined) continue
+      const appearance = takeAppearance()
+      if (appearance !== undefined) walkers[i] = { ...walker, appearance }
     }
   }
 
@@ -513,23 +567,41 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number): 
 
     return Number(b === MAIN) - Number(a === MAIN) || (wa?.createdAt ?? 0) - (wb?.createdAt ?? 0)
   })
-  const stray = walkers.filter(walker => walker.kind !== 'janitor' && intent.workers[walker.id] === undefined)
+  const stray = walkers.filter(walker => walker.kind !== 'janitor' && walker.visitUntil === undefined && intent.workers[walker.id] === undefined)
+  const reassigned = new Set<string>()
 
   for (const id of [...ids, ...stray.map(walker => walker.id)]) {
+    if (reassigned.has(id)) continue
     const worker = intent.workers[id]
     const act: OfficeAct = worker === undefined ? 'leave' : desiredAct(worker, now)
     const current = walkers.find(walker => walker.id === id)
-    const others = walkers.filter(walker => walker.id !== id && walker.kind !== 'janitor')
+    let others = walkers.filter(walker => walker.id !== id && walker.kind !== 'janitor')
 
     if (current === undefined) {
       if (worker === undefined || act === 'leave') {
         departed.push(id)
         continue
       }
+      const free = takeAppearance()
+      const resting = rotation !== undefined && free === undefined && act !== 'idle'
+        ? others.find(one => one.appearance !== undefined && (
+          one.visitUntil !== undefined || (one.act === 'idle' && intent.workers[one.id]?.doneAt !== undefined)
+        ))
+        : undefined
+      if (resting !== undefined) {
+        walkers = walkers.filter(one => one.id !== resting.id)
+        others = others.filter(one => one.id !== resting.id)
+        if (resting.visitUntil === undefined) {
+          reassigned.add(resting.id)
+          departed.push(resting.id)
+        } else {
+          pauseAfterVisit(resting.id)
+        }
+      }
       const spot = pickSpot({ kind: worker.kind, route: [] }, act, others)
       const isMain = worker.kind === 'main'
       const start = isMain ? pointOf(spot.spot) : pointOf('din')
-      const born: OfficeWalker = settle(
+      const born: MovingWalker = settle(
         {
           id,
           kind: worker.kind,
@@ -541,11 +613,15 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number): 
           route: [],
           departAt: now,
           arriveAt: now,
-          bornAt: now,
+          ...optional('appearance', free ?? resting?.appearance),
+          ...optional('bornAt', resting === undefined ? now : undefined),
         },
         spot,
-        walk(start, isMain ? [spot.spot] : routeBetween('din', spot.spot), now, SPEED, spot.act),
+        resting === undefined
+          ? walk(start, isMain ? [spot.spot] : routeBetween('din', spot.spot), now, SPEED, spot.act)
+          : reroute(resting, spot.spot, now, spot.act),
       )
+      if (resting !== undefined && now >= resting.arriveAt) born.previousPose = { spot: destOf(resting), act: resting.act }
       walkers = [...walkers, born]
       isChanged = true
       continue
@@ -586,17 +662,34 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number): 
   if (!hasJanitor && janitor === undefined && intent.compactAt !== undefined && intent.compactAt > (cleanedAt ?? 0)) {
     const door = pointOf('din')
     const round = walk(door, JANITOR_ROUTE, now, JANITOR_SPEED)
+    const appearance = takeAppearance()
     walkers = [
       ...walkers,
-      { id: 'janitor', kind: 'janitor', cast: 'plain', look: 0, title: 'Janitor', act: 'leave', bornAt: now, ...round },
+      { id: 'janitor', kind: 'janitor', cast: 'plain', look: 0, title: 'Janitor', act: 'leave', bornAt: now, ...round, ...optional('appearance', appearance) },
     ]
     janitor = { startedAt: now, level: intent.compactLevel ?? 0, arriveAt: round.arriveAt }
     isChanged = true
   }
 
+  if (rotation !== undefined && now >= rotation.nextVisitAt && !walkers.some(walker => walker.visitUntil !== undefined)) {
+    rotation = { ...rotation, nextVisitAt: now + VISIT_RETRY_MS }
+    const seat = SUB_SEATS.find(one => one !== 'cof' && !walkers.some(walker => destOf(walker) === one))
+    if (seat !== undefined && walkers.length <= MAX_OCCUPANTS_FOR_VISIT) {
+      const appearance = takeAppearance()
+      if (appearance !== undefined) {
+        const route = walk(pointOf('din'), routeBetween('din', seat), now, SPEED, 'idle')
+        const visitUntil = route.arriveAt + VISIT_REST_MS + hashOf(appearance + now) % VISIT_REST_JITTER_MS
+        walkers.push({
+          id: `cast-visitor-${now}`, kind: 'sub', cast: 'plain', look: 0, title: 'Visitor', act: 'idle',
+          seat, bornAt: now, appearance, visitUntil, ...route,
+        })
+      }
+    }
+  }
+
   const level = intent.percent
 
-  if (level !== scene.level || intent.notes !== scene.notes) {
+  if (level !== scene.level || intent.notes !== scene.notes || rotation !== scene.rotation) {
     isChanged = true
   }
   if (!isChanged) {
@@ -610,6 +703,7 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number): 
       ...optional('janitor', janitor),
       ...optional('cleanedAt', cleanedAt),
       ...optional('notes', intent.notes),
+      ...optional('rotation', rotation),
     },
     departed,
   }

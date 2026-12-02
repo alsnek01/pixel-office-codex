@@ -36,6 +36,8 @@ const setup = (on: On, persisted?: OfficeIntent) => {
   })
   on('tool.call', (_, e) => { calls.push(e); return reply(e) })
   on('process.run', () => { scans += 1; return { value: { ...scan, isStdoutTruncated: false, isStderrTruncated: false } } })
+  on('env.get', () => ({ value: 'C:/office-test' }))
+  on('fs.list', () => ({ value: [] }))
   on('fs.read', () => ({ value: { base64: '' } }))
   on('ui.log', () => ({ value: undefined }))
   on('theme.set', () => ({ value: { isDrawn: true, requestId: 'backdrop' } }))

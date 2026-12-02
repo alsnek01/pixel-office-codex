@@ -5,7 +5,9 @@ import type { ClutterKind, TableSeat } from './layout'
 import { BUNNY_SPRITES } from './bunny'
 import { SKY_DEFS, SKY_H, SKY_W, skyAt, skyCss } from './sky'
 import { SNACK_DEFS, SNACK_CSS } from './snack'
-import { Painter, seeded } from './pixel'
+import { Painter, seeded, text } from './pixel'
+import { REST_DEFS } from './rest-motion'
+import type { RestGesture } from './rest-motion'
 
 export const CSS = [
   '.ol{fill:#302b2a}.hr{fill:var(--h)}.sk{fill:var(--s)}.tp{fill:var(--t)}.pn{fill:var(--p)}',
@@ -17,6 +19,7 @@ export const CSS = [
   '.chf{fill:#30363b}.shw{fill:#050a0f;fill-opacity:.32}.nt{fill:#07101e;fill-opacity:.31}.glow{mix-blend-mode:screen}',
   '.mn{fill:#b8c2cd}.night{display:none}.dawn,.dusk{opacity:0}.pa1{fill:#8d8d83}.pa2{fill:#73766f}.pa3{fill:#505b58}',
   '.sy1{fill:#a69665}.sp1{fill:#a48089}.sg1{fill:#819477}.sb1{fill:#7e949f}',
+  '.codex-note-ink{fill:#2c4438}',
 ].join('')
 
 /** Night dims the room; lit windows, status displays and lamps stay above it. */
@@ -251,14 +254,16 @@ const room = (): string => {
 export const ROOM = room()
 
 /** Knee overlays share their sitter's depth, below the next chair's face. */
-export const atTable = (seat: TableSeat, snack = false): { body: string; front: string; snack: string } => {
+export const atTable = (seat: TableSeat, snack = false, rest?: RestGesture): { body: string; front: string; snack: string } => {
   const table = KITCHEN_TABLES[seat.table]
   const mugX = table.x + (seat.side === 'left' ? -8 : 5)
   const mugY = Math.max(table.y - 3, Math.min(table.y + 3, seat.y - 10))
+  const placeRest = (body: string): string => atSeat(seat, '<g transform="translate(-8 -21)">' + body + '</g>')
   return {
-    body: atSeat(seat, use('kS', -8, -21)) + '<g clip-path="url(#' + kneeClip(seat) + ')">' + TABLE + '</g>',
+    body: (rest === undefined ? atSeat(seat, use('kS', -8, -21)) : placeRest(rest.draw(use('kS')))) +
+      '<g clip-path="url(#' + kneeClip(seat) + ')">' + TABLE + '</g>',
     front: use('mugS', mugX, mugY) + steamAt(mugX + 1, mugY - 2),
-    snack: snack ? atSeat(seat, use('snackSide', -8, -21)) : '',
+    snack: rest !== undefined ? placeRest(rest.props(true)) : snack ? atSeat(seat, use('snackSide', -8, -21)) : '',
   }
 }
 export const GLOWING = rect(61, 9, 14, 5, '#527e69', .5) + line('M64 11.5h7m-2-1 2 1-2 1', '#c0cbb1', .5) +
@@ -305,7 +310,7 @@ export const rackLights = (isBusy: boolean): string => {
 }
 export const steamAt = (x: number, y: number): string => '<g class="stm">' + line('M' + x + ' ' + y + 'q-1-1.5 0-3t0-2', '#b8b9a6', .45, ' opacity=".45"') + '</g><g class="stm" style="animation-delay:-1.2s">' + line('M' + (x + 2) + ' ' + y + 'q1-1.5 0-3', '#b8b9a6', .4, ' opacity=".35"') + '</g>'
 /** One monitor's screen: off, on, or with code scrolling. */
-export const screenOf = (i: number, mode: 'off' | 'on' | 'type'): string => {
+export const screenOf = (i: number, mode: 'off' | 'on' | 'type', codex = false): string => {
   const desk = DESKS[i]
 
   if (desk === undefined) {
@@ -329,8 +334,9 @@ export const screenOf = (i: number, mode: 'off' | 'on' | 'type'): string => {
     lines.rect(cls, x + 1 + indent, y + 17 + row * 2, Math.min(width, SCREEN.w - 2 - indent), 1)
   }
   const scroll = mode === 'type' ? ' class="scr"' : ''
+  const note = codex ? `<g aria-label="Codex">${use('codex-desk-note', desk.cx, desk.top - 13)}</g>` : ''
 
-  return `${new Painter().rect('sn', x, y, SCREEN.w, SCREEN.h)}<g clip-path="url(#sc${i})"><g${scroll}>${lines}</g></g><g class="cur">${new Painter().rect('c3', x + 9, y + 7, 2, 1)}</g>`
+  return `${new Painter().rect('sn', x, y, SCREEN.w, SCREEN.h)}<g clip-path="url(#sc${i})"><g${scroll}>${lines}</g></g><g class="cur">${new Painter().rect('c3', x + 9, y + 7, 2, 1)}</g>${note}`
 }
 
 export const screenGlow = (i: number): string => {
@@ -341,7 +347,10 @@ export const screenGlow = (i: number): string => {
 }
 
 // Reuse identical furniture and door geometry without changing any placement.
-export const DEFS = '<defs>' + SPRITES + GRADIENTS + PATTERNS + CLIPS + CLUTTER_DEFS + CAFE_DEFS + SKY_DEFS + SNACK_DEFS +
+const CODEX_NOTE = path('M-6-2.7H6V0l-1 .7H-6Z', '#b5c9a5') +
+  rect(-2.3, -3.05, 4.6, .72, '#e0d5ae', .14, ' opacity=".72"') + text('codex-note-ink', 'CODEX', -4.75, -2.4, .5)
+export const DEFS = '<defs>' + SPRITES + GRADIENTS + PATTERNS + CLIPS + CLUTTER_DEFS + CAFE_DEFS + SKY_DEFS + SNACK_DEFS + REST_DEFS +
+  def('codex-desk-note', CODEX_NOTE) +
   def('officeDesk', deskShape(0, 0, 16)) + def('officePlant', plantShape(0, 0)) + def('officeDoorOpen', DOOR_OPEN) + def('cafeChair', CAFE_CHAIR) + '</defs>'
 
 

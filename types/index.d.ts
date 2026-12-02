@@ -59,6 +59,9 @@ export type OfficeWalker = {
   bornAt?: number
   desk?: number
   seat?: string
+  appearance?: string
+  /** A visitor leaves after its break; it can take over a real worker's route. */
+  visitUntil?: number
 }
 
 /** What the backdrop draws. */
@@ -68,6 +71,7 @@ export type OfficeScene = {
   janitor?: { startedAt: number; level: number; arriveAt: number }
   cleanedAt?: number
   notes?: number
+  rotation?: { order: string[]; nextVisitAt: number }
 }
 
 declare module 'claude-code' {

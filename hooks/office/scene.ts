@@ -27,6 +27,7 @@ import {
 import { bunnyStyle } from './casts'
 import { characterFrame } from './characters'
 import type { CharacterSheet } from './characters'
+import type { CastConfig } from './cast-config'
 import { CLUTTER, DESKS, H, JANITOR_SPEED, SOFA_SEATS, TABLE_SEATS, TITLE_BAR, W, deskOfSpot, lengthOf, pointOf, pointsOf } from './layout'
 import type { Clutter, Pt } from './layout'
 import { text, textWidth } from './pixel'
@@ -34,6 +35,8 @@ import { destOf, placeOf } from './world'
 import { motionOf, POSE_MS, poseOffset } from './motion'
 import type { MovingWalker } from './motion'
 import { snackStyle } from './snack'
+import { DEFAULT_REST, restFrame } from './rest-motion'
+import type { RestGesture } from './rest-motion'
 import { compactSvg } from './svg'
 
 const DESK_ACTS: ReadonlySet<OfficeAct> = new Set<OfficeAct>(['type', 'think', 'ask', 'rest'])
@@ -327,7 +330,10 @@ const bubble = (act: OfficeAct, x: number, y: number): string => {
 /** What a walker looks like once there: the person, what goes over the table, its bubble. */
 type Pose = { body: string; front: string; over: string; y: number; snack?: string }
 
-const poseOf = (walker: OfficeWalker, snack = false): Pose | undefined => {
+const restAt = (sprite: string, x: number, y: number, rest: RestGesture): string =>
+  `<g transform="translate(${x} ${y})">${rest.draw(use(sprite, 0, 0))}${rest.props(false)}</g>`
+
+const poseOf = (walker: OfficeWalker, snack = false, rest?: RestGesture): Pose | undefined => {
   const spot = destOf(walker)
   const [x, y] = pointOf(spot)
   const desk = deskOfSpot(spot)
@@ -346,21 +352,28 @@ const poseOf = (walker: OfficeWalker, snack = false): Pose | undefined => {
       const top = at.top + 6
 
       const person = walker.act === 'rest'
-        ? `<g transform="translate(${left + 1.44} ${top}) scale(.82)">${use('kF', 0, 0)}${snack ? use('snackFront', 0, 0) : ''}</g>`
+        ? `<g transform="translate(${left + 1.44} ${top}) scale(.82)">${
+          rest === undefined ? use('kF', 0, 0) + (snack ? use('snackFront', 0, 0) : '') : restAt('kF', 0, 0, rest)
+        }</g>`
         : use('kB', left, top, bob)
       return { body: `${person}${use('chb', left, top)}`, front: '', over: bubble(walker.act, at.cx + 5, at.top - 5), y: at.top + 27 }
     }
   }
   if (table !== undefined) {
-    return { ...atTable(table, snack), over: '', y: table.y }
+    return { ...atTable(table, snack, rest), over: '', y: table.y }
   }
   if (sofa !== undefined) {
-    return { body: `${use('kF', sofa - 8, 160)}${snack ? use('snackFront', sofa - 8, 160) : ''}${use('phone', sofa - 1, 176.5, snack ? 'snack-away' : undefined)}`, front: '', over: '', y: 180 }
+    const body = rest === undefined
+      ? `${use('kF', sofa - 8, 160)}${snack ? use('snackFront', sofa - 8, 160) : ''}${use('phone', sofa - 1, 176.5, snack ? 'snack-away' : undefined)}`
+      : restAt('kF', sofa - 8, 160, rest)
+    return { body, front: '', over: '', y: 180 }
   }
   let body: string
 
   if (snack) {
     body = use('fS', x - 8, y - 21) + use('snackFront', x - 8, y - 21)
+  } else if (rest !== undefined) {
+    body = restAt('fS', x - 8, y - 21, rest)
   } else if (spot === 'shA' || spot === 'shB') {
     body = `${use('rd', x - 8, y - 21)}`
   } else if (spot === 'glA') {
@@ -459,8 +472,15 @@ const isAt = (walker: OfficeWalker, spots: readonly string[], act: OfficeAct): b
   walker.act === act && spots.includes(destOf(walker))
 
 /** The whole backdrop for this scene at `now`; `dark` draws the night whatever the mode. */
-export const renderOffice = (scene: OfficeScene, now: number, opts: { dark?: boolean; daySeconds?: number; characters?: CharacterSheet } = {}): string => {
+export const renderOffice = (scene: OfficeScene, now: number, opts: {
+  dark?: boolean
+  daySeconds?: number
+  characters?: CharacterSheet
+  castConfig?: CastConfig
+  activeCodex?: ReadonlySet<string>
+} = {}): string => {
   const characters = characterFrame(opts.characters)
+  const rests = restFrame()
   const people = scene.walkers.filter(walker => walker.kind !== 'janitor')
   const janitor = scene.walkers.find(walker => walker.kind === 'janitor')
   const layer: Layered[] = []
@@ -476,7 +496,11 @@ export const renderOffice = (scene: OfficeScene, now: number, opts: { dark?: boo
   scene.walkers.forEach((walker, i) => {
     const walk = walking(walker, `k${i}`, now, opts.characters === undefined)
     const resting = walker.act === 'idle' || walker.act === 'rest'
-    const pose = poseOf(walker, resting)
+    const cast = walker.appearance
+    const gesture = resting && cast !== undefined && opts.characters?.roster.includes(cast)
+    const snacking = resting && !gesture
+    const rest = gesture ? rests.gesture(walker, now, opts.castConfig?.motions.get(cast) ?? DEFAULT_REST) : undefined
+    const pose = poseOf(walker, snacking, rest)
     const style = ` data-walker="${walker.id.replace(/[&"<>]/g, '')}" class="person${i}"`
     css += walk.css
     css += `.person${i}{${bunnyStyle(walker)}}`
@@ -486,8 +510,8 @@ export const renderOffice = (scene: OfficeScene, now: number, opts: { dark?: boo
       walks.push({ walker, svg: `<g${style}>${characters.draw(walk.svg, walker)}</g>` })
     }
     if (pose !== undefined) {
-      let body = characters.draw(pose.body, walker)
-      if (resting) body = `<g class="resting" style="${snackStyle(walker.id, now)}">${body}</g>`
+      let body = characters.draw(pose.body, walker, walker.arriveAt <= now)
+      if (snacking) body = `<g class="resting" style="${snackStyle(walker.id, now)}">${body}</g>`
       const hasWalk = lengthOf(pointsOf(walker.from, walker.route)) > 0
       if (hasWalk && now < walker.arriveAt + POSE_MS) {
         body = `<g style="animation:fi ${POSE_MS}ms linear ${ms(walker.arriveAt - now)} both">${body}</g>`
@@ -497,7 +521,7 @@ export const renderOffice = (scene: OfficeScene, now: number, opts: { dark?: boo
       }
       layer.push({ y: pose.y, svg: `<g${style}>${body}</g>` })
       if (pose.snack !== undefined && pose.snack !== '') {
-        let bite = `<g style="${snackStyle(walker.id, now)}">${pose.snack}</g>`
+        let bite = snacking ? `<g style="${snackStyle(walker.id, now)}">${pose.snack}</g>` : pose.snack
         if (hasWalk && now < walker.arriveAt + POSE_MS) bite = `<g style="animation:fi ${POSE_MS}ms linear ${ms(walker.arriveAt - now)} both">${bite}</g>`
         if (walker.bornAt !== undefined && now < walker.bornAt + 400) bite = `<g style="animation:fi 400ms ease-out ${ms(walker.bornAt - now)} both">${bite}</g>`
         over += `<g${style}>${bite}</g>`
@@ -531,9 +555,10 @@ export const renderOffice = (scene: OfficeScene, now: number, opts: { dark?: boo
       return
     }
     const mode = sitter.act === 'type' ? 'type' : 'on'
+    const screen = screenOf(i, mode, opts.activeCodex?.has(sitter.id))
     // Screens share the desk's depth; painting them above all walkers masked
     // the face of a bunny passing in front of a monitor.
-    layer.push({ y: desk.top, svg: sitter.arriveAt > now ? screenOf(i, 'off') + showFrom(sitter.arriveAt, now, screenOf(i, mode)) : screenOf(i, mode) })
+    layer.push({ y: desk.top, svg: sitter.arriveAt > now ? screenOf(i, 'off') + showFrom(sitter.arriveAt, now, screen) : screen })
     glow += showFrom(sitter.arriveAt, now, screenGlow(i))
   })
 
@@ -571,7 +596,7 @@ export const renderOffice = (scene: OfficeScene, now: number, opts: { dark?: boo
     // The top stays in view and a wide window crops the floor: the board is up there.
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ${-TITLE_BAR} ${W} ${H + TITLE_BAR}" preserveAspectRatio="xMidYMin meet" shape-rendering="auto">`,
     // Long loops keep their phase across redraws instead of starting over.
-    `<style>${CSS}${MOTION}${nightCss(opts.dark === true, opts.daySeconds)}.cd{animation-delay:-${now % 96_000}ms}${css}</style>`,
+    `<style>${CSS}${MOTION}${nightCss(opts.dark === true, opts.daySeconds)}.cd{animation-delay:-${now % 96_000}ms}${css}${rests.css()}</style>`,
     DEFS.replace('</defs>', `${walkDefs}</defs>`),
     ROOM,
     back,
@@ -591,7 +616,7 @@ export const renderOffice = (scene: OfficeScene, now: number, opts: { dark?: boo
     const defs = characters.defs(131_072 - markup.length)
     return defs === '' ? markup : markup.replace('</defs>', `</defs>${defs}`)
   } catch {
-    return renderOffice(scene, now, { dark: opts.dark, daySeconds: opts.daySeconds })
+    return renderOffice(scene, now, { dark: opts.dark, daySeconds: opts.daySeconds, activeCodex: opts.activeCodex })
   }
 }
 

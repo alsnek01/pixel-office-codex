@@ -45,11 +45,29 @@
 
 ## 캐릭터 시트
 
-- 위치: `~/.claude/pixel-office/characters.png` (Windows는 `%USERPROFILE%\.claude\pixel-office\characters.png`), 세션 시작 때 한 번 읽음
-- 720×1152 px 투명 PNG, 2 MiB 이하, 칸 72×96 px, 중심 x=36, 발 기준선 y=92
-- 열: claude, plain, opus, fable, sonnet, haiku, codex, janitor, extra1, extra2
+- 새 채팅을 시작할 때 `~/.claude/pixel-office/override-characters/` 폴더를 읽습니다. 이전 위치에 둔 `characters.png`는 이 폴더로 옮겨 쓸 수 있습니다.
+- `characters.png`는 10열을 담는 720×1152 px 시트입니다. 각 열은 `claude`, `plain`, `opus`, `fable`, `sonnet`, `haiku`, `codex`, `janitor`, `extra1`, `extra2` 순입니다.
+- 개별 시트는 72×1152 px입니다. 위 열 이름으로 저장하면 해당 시트의 그림을 교체하고, `new-character.png`처럼 새 이름으로 저장하면 전체 출연 후보에 추가됩니다. 이름은 영문 소문자로 시작하고, 영문 소문자·숫자·`-`·`_`를 쓸 수 있습니다.
+- 둘 다 파일마다 2 MiB 이하의 투명 PNG입니다. 각 칸은 72×96 px, 중심 x=36, 발 기준선 y=92입니다.
 - 행: 정면 대기, 정면 걷기 A, 정면 걷기 B, 뒷면 대기, 뒷면 걷기 A, 뒷면 걷기 B, 오른쪽 대기, 오른쪽 걷기, 책상 타이핑(뒤), 휴식 착석(앞), 오른쪽 착석, 책 들기(앞)
-- 왼쪽은 오른쪽을 뒤집어 씀. 기본 그림과 같은 열이나 빈 열은 기본 토끼, extra 열을 채우면 서브에이전트 모습에 추가
+- 왼쪽 포즈는 오른쪽을 뒤집어 씁니다. 사용자 그림이 있는 모든 칸이 출연 후보가 됩니다. 빈 칸과 원래 토끼 그림은 후보에서 제외합니다.
+
+같은 폴더의 선택 파일 `cast.json`도 세션 시작 때 읽습니다.
+
+```json
+{
+  "motions": {
+    "claude": ["bounce", "selfie", "snack"],
+    "opus": ["read", "sip"],
+    "new-character": []
+  }
+}
+```
+
+- `motions` 키는 시트의 열 이름 또는 개별 PNG에서 확장자를 뺀 이름입니다. 한 캐릭터에 최대 네 동작을 순서대로 지정할 수 있습니다. `[]`는 전용 휴식 동작을 끕니다.
+- 지원 동작은 `bounce`, `phone`, `selfie`, `snack`, `makeup`, `stretch`, `sulk`, `camera`, `shy`, `sip`, `craft`, `peek`, `read`, `review`, `sing`, `doze`, `chat`, `share`입니다. 모션은 캐릭터 자세와 소품을 조합합니다.
+- Claude, 서브에이전트, Codex, 청소부가 같은 출연 목록을 공유합니다. 외형은 한 번 배정하면 자리를 옮겨도 그대로입니다.
+- 설정이 없거나 해당 열의 동작 설정을 읽을 수 없으면 사용자 캐릭터는 기지개와 음료 동작을 사용합니다. 기본 토끼는 당근 동작을 사용합니다.
 
 ## 테스트
 
@@ -58,7 +76,7 @@ claude plugin validate .
 claude plugin test .
 ```
 
-`register.test.ts`(Codex·서브에이전트 수명주기)와 `office/world.test.ts`(행동·경로)를 돌립니다. 현재 70개 모두 통과합니다.
+`register.test.ts`(Codex·서브에이전트 수명주기), `office/world.test.ts`(행동·경로), `office/characters.test.ts`(캐릭터 렌더링 용량과 화질 배정)를 실행합니다.
 
 ## 출시
 

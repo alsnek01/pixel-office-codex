@@ -63,13 +63,16 @@ claude plugin install pixel-office-codex --marketplace alsnek01/pixel-office-cod
 
 ## 내 캐릭터로 바꾸기
 
-- `~/.claude/pixel-office/characters.png`에 캐릭터 시트를 두면 토끼 대신 사용
-- 시트 규격은 [NOTES.md](NOTES.md) 참고
-- 파일이 없으면 기본 토끼
+- `~/.claude/pixel-office/override-characters/`에 캐릭터 PNG를 넣고 새 채팅을 시작하면 적용됩니다. Windows에서는 `%USERPROFILE%\.claude\pixel-office\override-characters\`입니다.
+- 여러 캐릭터가 들어 있는 `characters.png`와 캐릭터별 PNG를 함께 쓸 수 있습니다. 새 이름의 PNG를 넣으면 작업자 캐릭터 후보에 자동으로 추가됩니다.
+- 같은 폴더에 선택 파일 `cast.json`을 넣으면 캐릭터별 휴식 동작을 고를 수 있습니다. [시트 및 설정 규격](NOTES.md)
+- 폴더에 읽을 수 있는 캐릭터 PNG가 없으면 기본 토끼와 당근 동작이 나옵니다.
+- 팩을 넣으면 한 번에 같은 캐릭터가 한 명만 등장합니다. 여유가 있을 때 오래 등장하지 않은 캐릭터가 한 명씩 카페에 와서 쉬고, 다음 방문까지는 간격을 둡니다. 새 작업에는 쉬던 캐릭터를 배정할 수도 있습니다. 겹치는 작업이 캐릭터 수보다 많아지면 토끼가 빈자리를 채웁니다.
+- 현재 채팅에서 호출한 Codex가 작업을 시작해 책상에 앉으면 모니터에 `CODEX` 메모가 붙고, 작업이 끝나거나 자리를 떠나면 사라집니다.
 
 ## 참고
 
-- 인터넷 연결 사용 안 함, 읽는 파일은 캐릭터 시트 하나
+- 인터넷 연결 없이 로컬 캐릭터 시트와 선택 설정 파일을 읽음
 - 다른 창의 Codex 확인을 위해 세션 시작 시 PowerShell로 프로세스 목록 1회 조회
 - Claude Code 2.1.330에서 제작
 

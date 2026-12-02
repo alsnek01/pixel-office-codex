@@ -6,8 +6,11 @@ import type { EngineInterface, Register, SessionContextUsage, Timer } from 'clau
 
 import type { OfficeIntent } from '../types'
 import { describeOffice, renderOffice } from './office/scene'
+import { loadCastConfig } from './office/cast-config'
+import type { CastConfig } from './office/cast-config'
 import { loadCharacterSheet } from './office/characters'
 import type { CharacterSheet } from './office/characters'
+import { OVERRIDE_DIR } from './office/sheet-layout'
 import {
   MAIN,
   actForTool,
@@ -31,6 +34,16 @@ import {
 
 const SCENE = 'office'
 let characterSheet: CharacterSheet | undefined
+let castConfig: CastConfig | undefined
+
+async function overrideDirectory($: EngineInterface): Promise<string | undefined> {
+  try {
+    const home = (await $.env.get('USERPROFILE')) ?? (await $.env.get('HOME'))
+    return home ? `${home.replace(/\\/g, '/')}/${OVERRIDE_DIR}` : undefined
+  } catch {
+    return undefined
+  }
+}
 
 /** A string field of a tool call's input, whichever tool it is. */
 const fieldOf = (input: object, key: string): string | undefined => {
@@ -68,7 +81,7 @@ const step = async ($: EngineInterface): Promise<void> => {
   const now = await $.clock.now()
   const intent = await read($, intentAtom)
   const scene = await read($, sceneAtom)
-  const moved = advance(scene, intent, now)
+  const moved = advance(scene, intent, now, characterSheet?.roster)
 
   if (moved.scene !== scene) {
     await update($, sceneAtom, () => moved.scene)
@@ -297,11 +310,14 @@ const backgroundTaskOf = (ran: unknown): string | undefined => {
   return /(?:^|\n)Command running in background with ID:\s*([A-Za-z0-9_-]+)\./i.exec(text)?.[1]
 }
 
-/** Ends every Codex worker this session started by a tool call (not the PID-scanned ones). */
-const endToolCodex = (intent: OfficeIntent, now: number): OfficeIntent =>
+/** Live Codex workers launched by this session's tool calls. */
+const connectedCodex = (intent: OfficeIntent): string[] =>
   Object.entries(intent.workers)
     .filter(([id, worker]) => id.startsWith('codex-') && !id.startsWith(PID_PREFIX) && worker.doneAt === undefined)
-    .reduce((current, [id]) => turnEnded(current, id, now), intent)
+    .map(([id]) => id)
+
+const endToolCodex = (intent: OfficeIntent, now: number): OfficeIntent =>
+  connectedCodex(intent).reduce((current, id) => turnEnded(current, id, now), intent)
 
 /** The text of a row's blocks, for spotting a background task's notification. */
 const textOf = (content: readonly unknown[]): string =>
@@ -332,7 +348,9 @@ export const register: Register = on => {
     codexByTask.clear()
     pendingCodex.clear()
     turns.clear()
-    characterSheet = await loadCharacterSheet($)
+    const directory = await overrideDirectory($)
+    characterSheet = directory === undefined ? undefined : await loadCharacterSheet($, directory)
+    castConfig = directory === undefined || characterSheet === undefined ? undefined : await loadCastConfig($, directory)
     // Glass behind the chat: a bit darker and softer than before so the text reads
     // easily, while the office still shows through at the sides.
     await $.theme.set({ backdrop: { scene: SCENE, glass: { blur: 4, opacity: 0.8 } } })
@@ -502,9 +520,9 @@ export const register: Register = on => {
       return next(e)
     }
     const { Svg } = $.ui.resolve(e)
-    const scene = await read($, sceneAtom)
-    const now = await $.clock.now()
+    const [scene, intent, now] = await Promise.all([read($, sceneAtom), read($, intentAtom), $.clock.now()])
+    const activeCodex = new Set(connectedCodex(intent))
 
-    return <Svg source={renderOffice(scene, now, { characters: characterSheet, daySeconds: localDaySeconds(now) })} alt={describeOffice(scene)} isInteractive />
+    return <Svg source={renderOffice(scene, now, { characters: characterSheet, castConfig, activeCodex, daySeconds: localDaySeconds(now) })} alt={describeOffice(scene)} isInteractive />
   }).catch(($, e, next) => next(e))
 }
