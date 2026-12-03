@@ -34,7 +34,7 @@ import { text, textWidth } from './pixel'
 import { destOf, placeOf } from './world'
 import { motionOf, POSE_MS, poseOffset } from './motion'
 import type { MovingWalker } from './motion'
-import { snackCss, snackGesture, snackPersonality } from './snack'
+import { foodCss, snackCss, snackGesture, snackProgram } from './snack'
 import { DEFAULT_REST, restFrame } from './rest-motion'
 
 const CUSTOM_REST_MOTIONS = false
@@ -43,7 +43,7 @@ import { compactSvg } from './svg'
 import { splitSvgLayers, SVG_LAYER_LIMIT } from './svg-layers'
 import { departureFeel, settleSprite } from './game-feel'
 import { socialFrame } from './social'
-import { lifeEnvelope, OVERRIDE_LIFE_CSS, OVERRIDE_LIFE_DEFS } from './override-life'
+import { lifeEnvelope, OVERRIDE_LIFE_CSS } from './override-life'
 
 const DESK_ACTS: ReadonlySet<OfficeAct> = new Set<OfficeAct>(['type', 'think', 'ask', 'rest'])
 
@@ -525,7 +525,7 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
   const characters = characterFrame(opts.characters)
   const rests = restFrame()
   const social = socialFrame(scene.walkers, now)
-  const snackPrograms = new Set<ReturnType<typeof snackPersonality>>()
+  const snackPrograms = new Set<string>()
   const people = scene.walkers.filter(walker => walker.kind !== 'janitor')
   const janitor = scene.walkers.find(walker => walker.kind === 'janitor')
   const layer: Layered[] = []
@@ -544,6 +544,8 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
     const cast = walker.appearance
     const gesture = resting && cast !== undefined && opts.characters?.roster.includes(cast)
     const snacking = resting && !gesture
+    // Rolled once per sit (walker + arrival): personality, tempo, foods, start delay.
+    const program = snackProgram(walker.id, walker.arriveAt)
     const spot = destOf(walker)
     const seatPose = TABLE_SEATS[spot] !== undefined ? 'kS'
       : SOFA_SEATS[spot] !== undefined || deskOfSpot(spot) !== undefined ? 'kF' : 'fS'
@@ -551,8 +553,8 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
     // exists: such characters only breathe and look around. Bunnies keep the
     // carrot snack personalities. Re-enable: CUSTOM_REST_MOTIONS = true.
     const solo = gesture ? rests.gesture(walker, now, CUSTOM_REST_MOTIONS || opts.customRestMotions === true ? opts.castConfig?.motions.get(cast) ?? DEFAULT_REST : [], seatPose)
-      : snacking ? snackGesture(walker.id, now, seatPose) : undefined
-    if (snacking) snackPrograms.add(snackPersonality(walker.id))
+      : snacking ? snackGesture(program, now, seatPose) : undefined
+    if (snacking) { snackPrograms.add(snackCss(program.kind)); snackPrograms.add(foodCss(program.foods)) }
     const rest = resting ? social.wrap(walker, solo) : undefined
     const settledRest = rest === undefined ? undefined : { ...rest, draw: (sprite: string) => settleSprite(rest.draw(sprite), walker, now), props: (side: boolean) => settleSprite(gesture ? lifeEnvelope(rest.props(side), walker, now, seatPose === 'kS') : rest.props(side), walker, now) }
     const pose = poseOf(walker, false, settledRest)
@@ -654,8 +656,8 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
     // The top stays in view and a wide window crops the floor: the board is up there.
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ${-TITLE_BAR} ${W} ${H + TITLE_BAR}" preserveAspectRatio="xMidYMin meet" shape-rendering="auto">`,
     // Long loops keep their phase across redraws instead of starting over.
-    `<style>${CSS}${MOTION}${nightCss(opts.dark === true, opts.daySeconds)}.cd{animation-delay:-${now % 96_000}ms}${opts.characters === undefined ? '' : OVERRIDE_LIFE_CSS + `.fa,.fb{animation-delay:-${now % 440}ms}`}${opts.compactWalk ? '@keyframes compactGait{0%,100%{transform:rotate(-1.5deg)}25%,75%{transform:translateY(-.4px)}50%{transform:rotate(1.5deg)}}.compact-gait{animation:compactGait 440ms ease-in-out infinite;transform-origin:0px 0px}@media(prefers-reduced-motion:reduce){.compact-gait{animation:none}}' : ''}${css}${rests.css()}${social.css()}${[...snackPrograms].map(snackCss).join('')}</style>`,
-    DEFS.replace('</defs>', `${walkDefs}${opts.characters === undefined ? '' : OVERRIDE_LIFE_DEFS}</defs>`),
+    `<style>${CSS}${MOTION}${nightCss(opts.dark === true, opts.daySeconds)}.cd{animation-delay:-${now % 96_000}ms}${opts.characters === undefined ? '' : OVERRIDE_LIFE_CSS + `.fa,.fb{animation-delay:-${now % 440}ms}`}${opts.compactWalk ? '@keyframes compactGait{0%,100%{transform:rotate(-1.5deg)}25%,75%{transform:translateY(-.4px)}50%{transform:rotate(1.5deg)}}.compact-gait{animation:compactGait 440ms ease-in-out infinite;transform-origin:0px 0px}@media(prefers-reduced-motion:reduce){.compact-gait{animation:none}}' : ''}${css}${rests.css()}${social.css()}${[...snackPrograms].join('')}</style>`,
+    DEFS.replace('</defs>', `${walkDefs}</defs>`),
     `<g data-office-layer="room">${ROOM}</g><g data-office-layer="actors">`,
     back,
     paper(scene, janitor, now, false),

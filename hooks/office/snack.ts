@@ -1,11 +1,12 @@
 export * from './snack-program'
-import { snackStyle, snackPersonality, snackEmotes } from './snack-program'
+import { snackStyle, snackEmotes } from './snack-program'
+import type { SnackProgram } from './snack-program'
 import { emotes } from './game-feel'
 import type { RestGesture, RestPose } from './rest-motion'
 
-export const snackGesture = (id: string, now: number, pose: RestPose = 'kF'): RestGesture => {
-  const kind = snackPersonality(id)
-  const wrap = (body: string): string => `<g class="resting sn-${kind}" style="${snackStyle(id, now, kind)}"><g class="snack-body">${body}</g></g>`
+export const snackGesture = (program: SnackProgram, now: number, pose: RestPose = 'kF'): RestGesture => {
+  const { kind } = program
+  const wrap = (body: string): string => `<g class="resting sn-${kind}" style="${snackStyle(program, now)}"><g class="snack-body">${body}</g></g>`
   return {
     hasEvents: true,
     draw: sprite => wrap(sprite + emotes(snackEmotes(kind), pose === 'kS')),

@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { CHEW_PULSE_MS, CRUMB_MS, HEAD_DIP_MS, DEFAULT_SNACK_PERSONALITY, SNACK_PLANS, SNACK_PERSONALITIES, chewWindows, snackStages, snackCss, snackStyle, snackEmotes, snackHappyWindows } from './snack'
+import { CHEW_PULSE_MS, CRUMB_MS, HEAD_DIP_MS, DEFAULT_SNACK_PERSONALITY, SNACK_PLANS, SNACK_PERSONALITIES, chewWindows, snackStages, snackCss, snackStyle, snackEmotes, snackProgram, foodCss, SNACK_TEMPO_MIN, SNACK_TEMPO_MAX, SNACK_SETTLE_MIN_MS, SNACK_SETTLE_MAX_MS, snackHappyWindows } from './snack'
 import { renderOfficeLayers } from './scene'
 import { pointOf } from './layout'
 import { hashOf } from './pixel'
@@ -43,16 +43,35 @@ test('every personality keeps at most one food and one emote across its complete
 })
 
 test('six personalities render at front, side and mirrored seats within each layer budget', () => {
-  const ids = SNACK_PERSONALITIES.map((_, i) => {
-    for (let n = 0; ; n += 1) if (hashOf('snack-test-' + n) % 6 === i) return 'snack-test-' + n
+  const ids = SNACK_PERSONALITIES.map(kind => {
+    for (let n = 0; ; n += 1) if (snackProgram('snack-test-' + n, 0).kind === kind) return 'snack-test-' + n
   })
   for (const spot of ['sa', 'ta', 'tc']) for (const [i, id] of ids.entries()) {
     const layers = renderOfficeLayers({ walkers: [sitter(id, spot)] }, 6000)
     expect(layers.every(svg => svg.length <= 122_000)).toBe(true)
     expect(layers.join('').includes('sn-' + SNACK_PERSONALITIES[i])).toBe(true)
   }
-  expect(snackStyle('a', 1200)).not.toBe(snackStyle('b', 1200))
-  expect(snackStyle('a', 1200)).toBe(snackStyle('a', 1200))
+  expect(snackStyle(snackProgram('a', 0), 1200)).not.toBe(snackStyle(snackProgram('b', 0), 1200))
+  expect(snackStyle(snackProgram('a', 0), 1200)).toBe(snackStyle(snackProgram('a', 0), 1200))
+})
+
+test('each sit rolls its own snack: personality, tempo, foods and a fresh start after sitting', () => {
+  const kinds = new Set<string>(), foods = new Set<number>()
+  for (let at = 0; at < 400; at += 1) {
+    const program = snackProgram('main', at * 1000)
+    kinds.add(program.kind); foods.add(program.foods)
+    expect(program.tempo >= SNACK_TEMPO_MIN && program.tempo <= SNACK_TEMPO_MAX).toBe(true)
+    expect(program.settle >= SNACK_SETTLE_MIN_MS && program.settle <= SNACK_SETTLE_MAX_MS).toBe(true)
+    expect(snackProgram('main', at * 1000)).toEqual(program)
+  }
+  expect(kinds.size).toBe(SNACK_PERSONALITIES.length)
+  expect(foods.size >= 12).toBe(true)
+  // Sitting down again restarts the cycle: the delay waits for the settle time.
+  const program = snackProgram('main', 50_000)
+  expect(snackStyle(program, 50_000).includes(`--snack-delay:${program.settle}ms`)).toBe(true)
+  expect(snackStyle(program, 50_000 + program.settle + 1000).includes('--snack-delay:-1000ms')).toBe(true)
+  // Every food pattern shows exactly one food at any moment of the four cycles.
+  for (let bits = 0; bits < 16; bits += 1) expect(foodCss(bits).match(/opacity:1/g)?.length).toBe(5)
 })
 
 test('social exchanges require two settled neighbours and stop on a work interruption', () => {

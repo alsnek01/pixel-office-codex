@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 import type { OfficeWalker } from '../../types'
 import type { CharacterSheet } from './characters'
 import { renderOfficeLayers } from './scene'
-import { lifeEnvelope, livingPose, NECK_ROW } from './override-life'
+import { lifeEnvelope, livingPose, LIVING_POSES } from './override-life'
 import { restFrame } from './rest-motion'
 import { retimeOfficeLayers } from './backdrop'
 
@@ -23,7 +23,7 @@ test('a side sitter with all configured activities filtered out still breathes a
 })
 
 test('all stationary pose rows have a neck and absolute id-staggered phases', () => {
-  expect(Object.keys(NECK_ROW)).toEqual(['fS', 'bS', 'sS', 'kB', 'kF', 'kS', 'rd'])
+  expect(LIVING_POSES).toEqual(['fS', 'bS', 'sS', 'kB', 'kF', 'kS', 'rd'])
   const first = lifeEnvelope('sprite', walker, 10_000)
   expect(retimeOfficeLayers([first], 127)[0]).toBe(lifeEnvelope('sprite', walker, 10_127))
   expect(lifeEnvelope('sprite', { ...walker, id: 'other' }, 10_000)).not.toBe(first)

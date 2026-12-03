@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 import type { OfficeWalker } from '../../types'
 import { REST_MOTIONS } from './cast-config'
 import { REST_POSES, motionsForPose, restFrame, restTiming } from './rest-motion'
-import { snackStyle, SNACK_CYCLE_MIN_MS } from './snack'
+import { snackProgram, snackStyle, SNACK_CYCLE_MIN_MS } from './snack'
 import { atTable } from './art'
 import { pointOf, TABLE_SEATS } from './layout'
 import { renderOffice } from './scene'
@@ -28,7 +28,7 @@ test('every rest motion has explicit poses and a long personal activity followed
     }
   }
   expect(SNACK_CYCLE_MIN_MS * .64 >= 30_000).toBe(true)
-  expect(snackStyle('main', 0)).not.toBe(snackStyle('helper', 0))
+  expect(snackStyle(snackProgram('main', 0), 0)).not.toBe(snackStyle(snackProgram('helper', 0), 0))
 })
 
 test('front-only gestures are filtered at both mirrored cafe seats, but shelf reading stays', () => {

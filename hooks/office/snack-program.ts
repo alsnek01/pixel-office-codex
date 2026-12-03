@@ -22,7 +22,26 @@ export const SNACK_PLANS: Readonly<Record<SnackPersonality, SnackPlan>> = {
   glutton: { span: 50_000, start: 1500, bites: [5000, 11_000, 17_000, 24_000, 30_000, 36_000], second: 20_000, finish: 37_300 },
   dieting: { span: 76_000, start: 2500, bites: [33_000], finish: 35_000 },
 }
-export const snackPersonality = (id: string): SnackPersonality => id === 'main' ? DEFAULT_SNACK_PERSONALITY : SNACK_PERSONALITIES[hashOf(id) % SNACK_PERSONALITIES.length]!
+/** Everything random about one sit, rolled once from the walker and its arrival
+ *  time: stable across redraws, new each time the bunny sits down again. */
+export type SnackProgram = { kind: SnackPersonality; tempo: number; settle: number; foods: number; arrivedAt: number; seed: number }
+export const SNACK_TEMPO_MIN = .85
+export const SNACK_TEMPO_MAX = 1.3
+export const SNACK_SETTLE_MIN_MS = 1500
+export const SNACK_SETTLE_MAX_MS = 5000
+/** Foods over four snack cycles, one bit per cycle (0 carrot, 1 cake). */
+export const SNACK_FOOD_CYCLES = 4
+export const snackProgram = (id: string, arrivedAt: number): SnackProgram => {
+  const roll = (salt: string): number => hashOf(`${id}@${arrivedAt}#${salt}`)
+  return {
+    kind: SNACK_PERSONALITIES[roll('kind') % SNACK_PERSONALITIES.length]!,
+    tempo: SNACK_TEMPO_MIN + (roll('tempo') % 1001) / 1000 * (SNACK_TEMPO_MAX - SNACK_TEMPO_MIN),
+    settle: SNACK_SETTLE_MIN_MS + roll('settle') % (SNACK_SETTLE_MAX_MS - SNACK_SETTLE_MIN_MS + 1),
+    foods: roll('food') % (1 << SNACK_FOOD_CYCLES),
+    arrivedAt,
+    seed: roll('seed'),
+  }
+}
 /** Continuous chewing from each bite until the next one; a short pause only for
  *  the bite itself (mouth busy) and a swallow after the last bite of a food. */
 export const CHEW_AFTER_BITE_MS = 320
@@ -81,7 +100,7 @@ export const snackCss = (kind: SnackPersonality): string => {
   if (kind === 'dieting') css += `@keyframes snackHesitate{0%,${p(11_000)},${p(25_000)},${p(32_350)},${p(33_850)},100%{transform:none}${p(6000)},${p(9000)},${p(20_000)},${p(23_000)},${p(32_880)},${p(33_500)}{transform:translate(-.5px,-3.2px)}${p(13_000)},${p(17_000)}{transform:translate(1px,1.4px)}}`
   const clock = 'var(--snack-clock)', stepped = clock + ' steps(1,end)'
   css += emoteFrames(name, span, snackEmotes(kind))
-  css += `.sn-${kind}{--snack-clock:${span}ms var(--snack-delay) infinite;--snack-time:${name}Time ${stepped};--snack-away:${name}Away ${stepped};--chew-gate:${name}Chewing ${stepped};--chew-rest:${name}Still ${stepped};--snack-head:${name}Head ${clock};--snack-lift:${name}Lift ${clock};--snack-crumb:${name}Crumb ${clock};--snack-body:${name}Body ${clock};--snack-paws:${name}Away ${stepped};${expressionStyle(name, clock)};${emoteStyle(name, clock, snackEmotes(kind))};` + stages.map((_, i) => `--bite${i}:${name}Bite${i} ${stepped};`).join('') +
+  css += `.sn-${kind}{--snack-clock:var(--snack-span,${span}ms) var(--snack-delay) infinite;--snack-time:${name}Time ${stepped};--snack-away:${name}Away ${stepped};--chew-gate:${name}Chewing ${stepped};--chew-rest:${name}Still ${stepped};--snack-head:${name}Head ${clock};--snack-lift:${name}Lift ${clock};--snack-crumb:${name}Crumb ${clock};--snack-body:${name}Body ${clock};--snack-paws:${name}Away ${stepped};${expressionStyle(name, clock)};${emoteStyle(name, clock, snackEmotes(kind))};` + stages.map((_, i) => `--bite${i}:${name}Bite${i} ${stepped};`).join('') +
     (kind === 'calm' ? '--cheek-x:1.08;--cheek-y:1.18;--mouth-y:1.4;' : '') +
     (kind === 'dieting' ? '--cookie-display:inline;--carrot-display:none;--snack-lift:snackHesitate var(--snack-clock);' : '') +
     (kind === 'clumsy' ? '--snack-object:snackDrop var(--snack-clock);' : '') + '}'
@@ -97,14 +116,24 @@ export const SNACK_CSS = [
   '.snack{opacity:0;animation:var(--snack-time,none)}.snack-grip{animation:var(--snack-lift,none)}.snack-away{animation:var(--snack-away,none)}.snack-body{transform-origin:8px 21px;animation:var(--snack-body,none)}',
   '.snack-stage{opacity:0}' + Array.from({ length: 6 }, (_, i) => `.bite${i}{animation:var(--bite${i},none)}`).join(''),
   '.crumbs{opacity:0;animation:var(--snack-crumb,none)}.crumb-right{--crumb-x:1.7px}.snack-happy{opacity:0;animation:var(--snack-happy,none)}',
-  '@keyframes foodFirst{0%,49.99%{opacity:1}50%,100%{opacity:0}}@keyframes foodSecond{0%,49.99%{opacity:0}50%,100%{opacity:1}}',
-  '.food-carrot{animation:foodFirst calc(var(--snack-span) * 2) var(--food-delay) infinite steps(1,end)}.food-cake{opacity:0;animation:foodSecond calc(var(--snack-span) * 2) var(--food-delay) infinite steps(1,end)}',
+  `.food-carrot{animation:var(--food-carrot,none) calc(var(--snack-span) * ${SNACK_FOOD_CYCLES}) var(--food-delay) infinite steps(1,end)}.food-cake{opacity:0;animation:var(--food-cake,none) calc(var(--snack-span) * ${SNACK_FOOD_CYCLES}) var(--food-delay) infinite steps(1,end)}`,
   '.cookie-only{display:var(--cookie-display,none)}.carrot-only{display:var(--carrot-display,inline)}.snack-object{animation:var(--snack-object,none)}',
   '@media(prefers-reduced-motion:reduce){.snack,.crumbs,.chew-gate,.snack-happy{animation:none!important;opacity:0!important}.snack-away,.chew-rest,.food-carrot{animation:none!important;opacity:1!important}.food-cake{animation:none!important;opacity:0!important}.snack-body{animation:none!important}.resting{--snack-head:none;--chew:none;--snack-mouth:none;--snack-eyes:none;--snack-paws:none;--snack-happy:none!important}}',
 ].join('')
-/** Stable long phase plus an independent 150 ms facial phase across redraws. */
-export const snackStyle = (id: string, now: number, kind = snackPersonality(id)): string => {
-  const seed = hashOf(id), { span } = SNACK_PLANS[kind]
-  // Foods alternate per snack cycle (carrot, then cake) on the same stable clock.
-  return `--snack-span:${span}ms;--snack-delay:${-((now + seed % span) % span)}ms;--food-delay:${-((now + seed % span) % (2 * span))}ms;--fast-delay:${-((now + seed % span) % CHEW_PULSE_MS)}ms`
+/** Keyframes for one food pattern; only patterns on screen are compiled. */
+export const foodCss = (foods: number): string => {
+  const frames = (cake: boolean): string => Array.from({ length: SNACK_FOOD_CYCLES }, (_, c) => {
+    const on = ((foods >> c) & 1) === 1 === cake ? 1 : 0, from = c * 100 / SNACK_FOOD_CYCLES, to = (c + 1) * 100 / SNACK_FOOD_CYCLES - .01
+    return `${from}%,${to.toFixed(2)}%{opacity:${on}}`
+  }).join('')
+  const last = (foods >> (SNACK_FOOD_CYCLES - 1)) & 1
+  return `@keyframes fc${foods}{${frames(false)}100%{opacity:${1 - last}}}@keyframes fk${foods}{${frames(true)}100%{opacity:${last}}}`
+}
+/** The long cycle starts a few seconds after sitting down, never mid-snack. */
+export const snackStyle = (program: SnackProgram, now: number): string => {
+  const { kind, tempo, settle, arrivedAt, foods } = program, span = Math.round(SNACK_PLANS[kind].span * tempo)
+  const elapsed = now - arrivedAt - settle, wrap = (value: number, m: number): number => ((value % m) + m) % m
+  const delay = elapsed < 0 ? -elapsed : -wrap(elapsed, span)
+  const foodDelay = elapsed < 0 ? -elapsed : -wrap(elapsed, span * SNACK_FOOD_CYCLES)
+  return `--snack-span:${span}ms;--snack-delay:${delay}ms;--food-delay:${foodDelay}ms;--fast-delay:${-wrap(elapsed, CHEW_PULSE_MS)}ms;--food-carrot:fc${foods};--food-cake:fk${foods}`
 }
