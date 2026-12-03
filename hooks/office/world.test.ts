@@ -39,9 +39,9 @@ Deno.test('the override cast rotates its cafe visitors while the office is quiet
   const intent = ensureMain(emptyIntent(), 0)
   let scene = emptyScene()
   const seen = new Set<string>()
-  for (let now = 0; now < 600_000; now += 1000) {
+  for (let now = 0; now < 7_200_000; now += 1000) {
     scene = advance(scene, intent, now, roster).scene
-    assert.ok(scene.walkers.filter(one => one.visitUntil !== undefined).length <= 1)
+    assert.ok(scene.walkers.filter(one => one.visitUntil !== undefined).length <= 7)
     const appearances = scene.walkers.map(one => one.appearance)
     assert.equal(new Set(appearances).size, appearances.length)
     for (const one of scene.walkers) {
@@ -50,7 +50,7 @@ Deno.test('the override cast rotates its cafe visitors while the office is quiet
     }
   }
   assert.equal(seen.size, roster.length)
-  const plain = advance(scene, intent, 600_000).scene
+  const plain = advance(scene, intent, 7_200_000).scene
   assert.equal(plain.rotation, undefined)
   assert.equal(plain.walkers.length, 1)
   assert.equal(plain.walkers[0]?.appearance, undefined)
@@ -60,7 +60,7 @@ Deno.test('an arriving worker takes over a seated visitor before using a fallbac
   const roster = ['one', 'two']
   let intent = ensureMain(emptyIntent(), 0)
   let scene = advance(emptyScene(), intent, 0, roster).scene
-  scene = advance(scene, intent, 6000, roster).scene
+  scene = advance(scene, intent, scene.rotation?.nextVisitAt ?? 0, roster).scene
   const visitor = scene.walkers.find(one => one.visitUntil !== undefined)
   assert.ok(visitor?.appearance)
   const now = (visitor?.arriveAt ?? 0) + 500

@@ -3,6 +3,9 @@ import type { OfficeWalker } from '../../types'
 import { decodePng } from './png'
 import { CHARACTER_ID, CHARACTER_SHEET_FILE, COLUMNS, POSES, SHEET } from './sheet-layout'
 import { ORIGINAL_COLUMNS } from './sheet-reference'
+import { paintSamples } from './character-palette'
+import type { Sample } from './character-palette'
+import { traceRegions } from './region-tracer'
 
 type Column = { status: 'empty' | 'original' } | { status: 'custom'; pose: (quality: number, row: number) => string }
 export type CharacterSheet = {
@@ -11,7 +14,7 @@ export type CharacterSheet = {
   roster: readonly string[]
 }
 // Keep a fine pixel grid by reducing the palette before dropping spatial detail.
-const PROFILES = [
+const PIXEL_PROFILES = [
   { step: 1, colors: 32, levels: 5 },
   { step: 2, colors: 48, levels: 5 },
   { step: 2, colors: 24, levels: 5 },
@@ -24,7 +27,22 @@ const PROFILES = [
   { step: 8, colors: 8, levels: 3 },
   { step: 12, colors: 8, levels: 3 },
   { step: 24, colors: 6, levels: 3 },
+  // Reserve a compact silhouette for many different sheets arriving together.
+  { step: 24, colors: 3, levels: 2 },
+  { step: 24, colors: 1, levels: 2 },
 ] as const
+// Reduce palette and contour precision before the last-resort pixel grid.
+const SMOOTH_PROFILES = [
+  { step: 1, colors: 24, tolerance: .65 },
+  { step: 1, colors: 16, tolerance: .8, speckArea: 20, speckContrast: 80 },
+  { step: 1, colors: 12, tolerance: 1, speckArea: 28, speckContrast: 90 },
+  { step: 1, colors: 8, tolerance: 1.2, speckArea: 32, speckContrast: 90 },
+  { step: 2, colors: 20, tolerance: .65, speckArea: 3 },
+  { step: 2, colors: 12, tolerance: .85, speckArea: 3 },
+  { step: 2, colors: 8, tolerance: 1, speckArea: 3 },
+] as const
+const PROFILES = [...SMOOTH_PROFILES, ...PIXEL_PROFILES] as const
+const DETAIL_PRIORITY = new Map(['kF', 'kS', 'rd', 'kB'].map((pose, i) => [POSES.findIndex(one => one === pose), i]))
 const POSE_USE = /href="#(fS|fA|fB|bS|bA|bB|sS|sA|kB|kF|kS|rd)"/g
 
 const columnPixels = (rgba: Uint8Array, column: number): Uint8Array => {
@@ -37,11 +55,7 @@ const columnPixels = (rgba: Uint8Array, column: number): Uint8Array => {
 }
 
 type Rectangle = { x: number; y: number; w: number; h: number; color: string }
-type Sample = { rgb: [number, number, number]; alpha: number; paint?: string }
-type Profile = typeof PROFILES[number]
-const CHANNELS = [0, 1, 2] as const
-type Channel = typeof CHANNELS[number]
-
+type Profile = typeof PIXEL_PROFILES[number]
 const colorAt = (pixels: Uint8Array, row: number, x: number, y: number, { step, levels }: Profile): Sample | undefined => {
   let r = 0, g = 0, b = 0, a = 0
   for (let dy = y; dy < y + step; dy += 1) {
@@ -52,54 +66,6 @@ const colorAt = (pixels: Uint8Array, row: number, x: number, y: number, { step, 
   }
   const opacity = Math.round(a / (255 * step * step) * (levels - 1)) / (levels - 1)
   return opacity === 0 ? undefined : { rgb: [r / a, g / a, b / a], alpha: opacity }
-}
-
-type Swatch = { samples: Sample[]; axis: Channel; score: number }
-
-const swatchOf = (samples: Sample[]): Swatch => {
-  const low = [255, 255, 255], high = [0, 0, 0]
-  for (const { rgb } of samples) {
-    for (const i of CHANNELS) {
-      low[i] = Math.min(low[i] ?? 255, rgb[i])
-      high[i] = Math.max(high[i] ?? 0, rgb[i])
-    }
-  }
-  let axis: Channel = 0, range = 0
-  for (const i of CHANNELS) {
-    const difference = (high[i] ?? 0) - (low[i] ?? 255)
-    if (difference > range) { range = difference; axis = i }
-  }
-  return { samples, axis, score: samples.length * range * range }
-}
-
-/** Shared colors coalesce runs while preserving each pose's original palette. */
-const paintSamples = (samples: Sample[], colors: number): void => {
-  const swatches = [swatchOf(samples)]
-  while (swatches.length < colors) {
-    swatches.sort((a, b) => b.score - a.score)
-    const largest = swatches[0]
-    if (largest === undefined || largest.score === 0) break
-    const { samples: group, axis } = largest
-    group.sort((a, b) => a.rgb[axis] - b.rgb[axis])
-    const middle = Math.floor(group.length / 2)
-    swatches.splice(0, 1, swatchOf(group.slice(0, middle)), swatchOf(group.slice(middle)))
-  }
-  const palette = swatches.map(({ samples: group }) => {
-    const rgb = CHANNELS.map(i => Math.round(group.reduce((sum, one) => sum + one.rgb[i], 0) / group.length))
-    return { rgb, hex: rgb.map(value => value.toString(16).padStart(2, '0')).join('') }
-  })
-  // A median cut only chooses the swatches. Assigning directly by its buckets
-  // leaves false contours where nearly equal colors fell on opposite sides.
-  for (const sample of samples) {
-    const [r, g, b] = sample.rgb
-    let closest = '', distance = Infinity
-    for (const { rgb, hex } of palette) {
-      const dr = r - (rgb[0] ?? 0), dg = g - (rgb[1] ?? 0), db = b - (rgb[2] ?? 0)
-      const error = dr * dr + dg * dg + db * db
-      if (error < distance) { closest = hex; distance = error }
-    }
-    sample.paint = closest + (sample.alpha === 1 ? '' : String(Number(sample.alpha.toFixed(2))))
-  }
 }
 
 /** Use grid coordinates and one stroke for all single-row runs of a color. */
@@ -145,6 +111,24 @@ const vectorPose = (pixels: Uint8Array, row: number, profile: Profile): string =
 
 const emptyColumn: Column = { status: 'empty' }
 
+const smoothPose = (pixels: Uint8Array, row: number, profile: typeof SMOOTH_PROFILES[number]): string => {
+  const { step } = profile, width = SHEET.cellWidth / step, height = SHEET.cellHeight / step
+  const cell = pixels.subarray(row * SHEET.cellWidth * SHEET.cellHeight * 4, (row + 1) * SHEET.cellWidth * SHEET.cellHeight * 4)
+  if (step === 1) return traceRegions(cell, width, height, profile)
+  const reduced = new Uint8Array(width * height * 4)
+  for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
+    let r = 0, g = 0, b = 0, alpha = 0
+    for (let dy = 0; dy < step; dy += 1) for (let dx = 0; dx < step; dx += 1) {
+      const at = ((y * step + dy) * SHEET.cellWidth + x * step + dx) * 4, a = cell[at + 3] ?? 0
+      r += (cell[at] ?? 0) * a; g += (cell[at + 1] ?? 0) * a; b += (cell[at + 2] ?? 0) * a; alpha += a
+    }
+    const at = (y * width + x) * 4
+    if (alpha > 0) { reduced[at] = Math.round(r / alpha); reduced[at + 1] = Math.round(g / alpha); reduced[at + 2] = Math.round(b / alpha) }
+    reduced[at + 3] = Math.round(alpha / (step * step))
+  }
+  return traceRegions(reduced, width, height, profile)
+}
+
 const readColumn = async (pixels: Uint8Array, originalHash?: string): Promise<Column> => {
   let visible = false
   for (let i = 3; i < pixels.length; i += 4) if (pixels[i] !== 0) { visible = true; break }
@@ -162,7 +146,10 @@ const readColumn = async (pixels: Uint8Array, originalHash?: string): Promise<Co
       const key = quality * POSES.length + row
       const cached = cache.get(key)
       if (cached !== undefined) return cached
-      const paths = vectorPose(pixels, row, PROFILES[quality] ?? PROFILES[0])
+      const profile = PROFILES[quality] ?? PROFILES[0]
+      const paths = 'tolerance' in profile
+        ? smoothPose(pixels, row, profile)
+        : vectorPose(pixels, row, profile)
       cache.set(key, paths)
       return paths
     },
@@ -255,21 +242,23 @@ export const characterFrame = (sheet: CharacterSheet | undefined): {
     },
     defs: available => {
       if (sheet === undefined || used.size === 0) return ''
-      const pack = (quality: number, settledQuality: number): string | undefined => {
+      const pack = (quality: number, settledQuality: number, upgrades: ReadonlyMap<string, number> = new Map()): string | undefined => {
         const shared = new Map<string, string>()
         let body = '<defs>'
         for (const [id, { col, row, settled }] of used) {
-          const tier = settled ? settledQuality : quality
+          const tier = upgrades.get(id) ?? (settled ? settledQuality : quality)
           const step = PROFILES[tier]?.step ?? 1
           const column = sheet.columns[col]
           const paths = column?.status === 'custom' ? column.pose(tier, row) : ''
-          const key = step + ':' + paths
+          const smooth = tier < SMOOTH_PROFILES.length
+          const key = smooth + ':' + step + ':' + paths
           const existing = shared.get(key)
           if (existing !== undefined) {
             body += `<g id="${id}"><use href="#${existing}"/></g>`
           } else {
             shared.set(key, id)
-            body += `<g id="${id}" transform="translate(${SHEET.left} ${SHEET.top}) scale(${step / SHEET.scale})" shape-rendering="crispEdges">${paths}</g>`
+            const namespaced = smooth ? paths.replaceAll('tracedSilhouette', `${id}sil`).replaceAll('tracedClip', `${id}clip`) : paths
+            body += `<g id="${id}" transform="translate(${SHEET.left} ${SHEET.top}) scale(${step / SHEET.scale})" shape-rendering="${smooth ? 'geometricPrecision' : 'crispEdges'}">${namespaced}</g>`
           }
           if (body.length + '</defs>'.length > available) return undefined
         }
@@ -286,7 +275,19 @@ export const characterFrame = (sheet: CharacterSheet | undefined): {
             if (upgraded !== undefined) return upgraded
           }
         }
-        return base
+        // A group upgrade can miss useful spare space. Spend it on visible
+        // seated faces first, then backs, without lowering anyone else's tier.
+        const upgrades = new Map<string, number>()
+        let best = base
+        const seated = [...used].filter(([, one]) => one.settled)
+          .sort((a, b) => (DETAIL_PRIORITY.get(a[1].row) ?? 4) - (DETAIL_PRIORITY.get(b[1].row) ?? 4))
+        for (const [id] of seated) for (let better = 0; better < quality; better += 1) {
+          upgrades.set(id, better)
+          const upgraded = pack(quality, quality, upgrades)
+          if (upgraded !== undefined) { best = upgraded; break }
+          upgrades.delete(id)
+        }
+        return best
       }
       // Only an already near-limit room reaches this; the caller retries vectors.
       throw new Error('Character frame exceeds the backdrop SVG limit')

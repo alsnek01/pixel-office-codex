@@ -255,14 +255,11 @@ export const ROOM = room()
 
 /** Knee overlays share their sitter's depth, below the next chair's face. */
 export const atTable = (seat: TableSeat, snack = false, rest?: RestGesture): { body: string; front: string; snack: string } => {
-  const table = KITCHEN_TABLES[seat.table]
-  const mugX = table.x + (seat.side === 'left' ? -8 : 5)
-  const mugY = Math.max(table.y - 3, Math.min(table.y + 3, seat.y - 10))
   const placeRest = (body: string): string => atSeat(seat, '<g transform="translate(-8 -21)">' + body + '</g>')
   return {
     body: (rest === undefined ? atSeat(seat, use('kS', -8, -21)) : placeRest(rest.draw(use('kS')))) +
       '<g clip-path="url(#' + kneeClip(seat) + ')">' + TABLE + '</g>',
-    front: use('mugS', mugX, mugY) + steamAt(mugX + 1, mugY - 2),
+    front: '',
     snack: rest !== undefined ? placeRest(rest.props(true)) : snack ? atSeat(seat, use('snackSide', -8, -21)) : '',
   }
 }

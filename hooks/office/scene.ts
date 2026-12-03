@@ -364,7 +364,7 @@ const poseOf = (walker: OfficeWalker, snack = false, rest?: RestGesture): Pose |
   }
   if (sofa !== undefined) {
     const body = rest === undefined
-      ? `${use('kF', sofa - 8, 160)}${snack ? use('snackFront', sofa - 8, 160) : ''}${use('phone', sofa - 1, 176.5, snack ? 'snack-away' : undefined)}`
+      ? `${use('kF', sofa - 8, 160)}${snack ? use('snackFront', sofa - 8, 160) : ''}`
       : restAt('kF', sofa - 8, 160, rest)
     return { body, front: '', over: '', y: 180 }
   }
@@ -499,7 +499,10 @@ export const renderOffice = (scene: OfficeScene, now: number, opts: {
     const cast = walker.appearance
     const gesture = resting && cast !== undefined && opts.characters?.roster.includes(cast)
     const snacking = resting && !gesture
-    const rest = gesture ? rests.gesture(walker, now, opts.castConfig?.motions.get(cast) ?? DEFAULT_REST) : undefined
+    const spot = destOf(walker)
+    const seatPose = TABLE_SEATS[spot] !== undefined ? 'kS'
+      : SOFA_SEATS[spot] !== undefined || deskOfSpot(spot) !== undefined ? 'kF' : undefined
+    const rest = gesture && seatPose !== undefined ? rests.gesture(walker, now, opts.castConfig?.motions.get(cast) ?? DEFAULT_REST, seatPose) : undefined
     const pose = poseOf(walker, snacking, rest)
     const style = ` data-walker="${walker.id.replace(/[&"<>]/g, '')}" class="person${i}"`
     css += walk.css
@@ -613,7 +616,7 @@ export const renderOffice = (scene: OfficeScene, now: number, opts: {
   ].join(''), new Set(scene.walkers.map(walker => walker.kind === 'main' ? 'claude' : walker.kind === 'janitor' ? 'janitor' : walker.cast)))
   if (markup.length > 118_000) markup = shareFrameMotion(markup)
   try {
-    const defs = characters.defs(131_072 - markup.length)
+    const defs = characters.defs(122_000 - markup.length)
     return defs === '' ? markup : markup.replace('</defs>', `</defs>${defs}`)
   } catch {
     return renderOffice(scene, now, { dark: opts.dark, daySeconds: opts.daySeconds, activeCodex: opts.activeCodex })

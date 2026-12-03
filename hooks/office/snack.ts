@@ -2,7 +2,9 @@ import { hashOf } from './pixel'
 
 // Local sprite coordinates (16 x 21). Four bites remove the tip, never scale
 // the carrot. Geometry and keyframes are shared once in defs, even at tables.
-const BITE_AT = [3.2, 7.5, 11.8, 16.1] as const
+const BITE_AT = [10, 28, 46, 64] as const
+export const SNACK_CYCLE_MIN_MS = 65_000
+export const SNACK_CYCLE_MAX_MS = 76_000
 const CARROT = [
   'M0 0Q-.5.2-1.3 2.4Q-2.1 4.5-1.5 5.2Q0 6 1.5 5.2Q2.1 4.5 1.3 2.4Q.5.2 0 0Z',
   'M-.9 1.5l.5.3.5-.4.4.5.5-.2Q2.1 4.5 1.5 5.2Q0 6-1.5 5.2Q-2.1 4.5-.9 1.5Z',
@@ -25,24 +27,24 @@ export const SNACK_DEFS = '<linearGradient id="carrotShade" x1="0" x2="1" y1="0"
   '<g id="snackHappySide" class="snack-happy" fill="none" stroke="var(--face)" stroke-width="2.4" stroke-linecap="round"><path d="M119 124q6-8 12 0"/><use href="#snackSparkle"/></g>' +
   '<g id="snackSparkle" fill="#ffe4a0" stroke="none"><path d="M157 80l3 8L168 91l-8 3L157 102l-3-8L146 91l8-3Z"/><circle cx="141" cy="76" r="2.5"/></g>'
 
-// Percentages keep a snack between 4.4 and 4.9 s for the 18–20 s cycles.
-// Every bite has three quick chew pulses, followed by a readable still stage.
+// Four bites over 42–49 seconds, then a long empty-handed pause.
+// Chewing occupies most of each gap; the full CSS cycle survives scene redraws.
 const pct = (n: number): string => `${Number(n.toFixed(2))}%`
 const selectors = (offsets: readonly number[]): string => BITE_AT.flatMap(at => offsets.map(off => pct(at + off))).join(',')
-const chewFrames = (name: string, peak: string): string => `@keyframes ${name}{0%,${selectors([-.15, .65, 1.45, 2.25])},100%{transform:none}${selectors([.25, 1.05, 1.85])}{transform:${peak}}}`
+const chewFrames = (name: string, peak: string): string => `@keyframes ${name}{0%,${selectors([1, 3, 5, 7, 9, 11, 13])},100%{transform:none}${selectors([2, 4, 6, 8, 10, 12])}{transform:${peak}}}`
 const windowFrames = (name: string, start: number, end: number): string => `@keyframes ${name}{0%{opacity:${start === 0 ? 1 : 0}}${start === 0 ? '' : `${pct(start)}{opacity:1}`}${pct(end)},100%{opacity:0}}`
 
 export const SNACK_CSS = [
-  '@keyframes snackTime{0%,20%,100%{opacity:0;transform:translateY(1px)}1%,19%{opacity:1;transform:translateY(0)}}',
-  '@keyframes snackAway{0%,24.5%,100%{opacity:1}1%,23.7%{opacity:0}}',
-  '@keyframes snackLift{0%,2%{transform:none}3.2%,5.5%{transform:translate(-.3px,-.4px)}7.5%,9.8%{transform:translate(-.8px,-.9px)}11.8%,14.1%{transform:translate(-1.5px,-2px)}16.1%,19%{transform:translate(-2.2px,-3.1px)}20%,100%{transform:none}}',
+  '@keyframes snackTime{0%,66%,100%{opacity:0;transform:translateY(1px)}2%,65%{opacity:1;transform:translateY(0)}}',
+  '@keyframes snackAway{0%,66%,100%{opacity:1}2%,65%{opacity:0}}',
+  '@keyframes snackLift{0%,6%,18%,24%,36%,42%,54%,60%,66%,100%{transform:none}10%,13%{transform:translate(-.3px,-.4px)}28%,31%{transform:translate(-.8px,-.9px)}46%,49%{transform:translate(-1.5px,-2px)}64%,65%{transform:translate(-2.2px,-3.1px)}}',
   `@keyframes snackHead{0%,${selectors([-1, 2.5])},100%{transform:none}${selectors([0, 1.8])}{transform:translate(2px,4px) rotate(2deg)}}`,
   chewFrames('snackChew', 'scale(1.16,1.3)'),
   chewFrames('snackMouth', 'translateY(1.4px) scale(.8,1.8)'),
   `@keyframes snackCrumb{0%,${selectors([-.01, 2])},100%{opacity:0;transform:translate(0,0)}${selectors([0])}{opacity:1;transform:translate(0,0)}${selectors([1.95])}{opacity:0;transform:translate(var(--crumb-x,-1.7px),2.5px) rotate(35deg)}}`,
-  windowFrames('snackHappy', 20.5, 23.7),
-  '@keyframes snackEyes{0%,23.7%,100%{opacity:1}20.5%{opacity:0}}',
-  ...CARROT.map((_, i) => windowFrames(`snackBite${i}`, i === 0 ? 0 : BITE_AT[i - 1] ?? 0, BITE_AT[i] ?? 16.1)),
+  windowFrames('snackHappy', 78, 81),
+  '@keyframes snackEyes{0%,81%,100%{opacity:1}78%{opacity:0}}',
+  ...CARROT.map((_, i) => windowFrames(`snackBite${i}`, i === 0 ? 0 : BITE_AT[i - 1] ?? 0, BITE_AT[i] ?? 64)),
   '.resting,.snack,.snack-away{--snack-clock:var(--snack-span) var(--snack-delay) infinite}',
   '.resting{--snack-head:snackHead var(--snack-clock);--chew:snackChew var(--snack-clock);--snack-mouth:snackMouth var(--snack-clock);--snack-eyes:snackEyes var(--snack-clock) steps(1,end);--snack-paws:snackAway var(--snack-clock);--snack-happy:snackHappy var(--snack-clock) steps(1,end)}',
   '.snack{opacity:0;animation:snackTime var(--snack-clock)}.snack-grip{animation:snackLift var(--snack-clock)}.snack-away{animation:snackAway var(--snack-clock)}',
@@ -53,6 +55,6 @@ export const SNACK_CSS = [
 
 /** Stable independent phase through redraws. The scene applies it to resting poses only. */
 export const snackStyle = (id: string, now: number): string => {
-  const seed = hashOf(id), span = 18000 + seed % 2001, delay = -((now + seed % span) % span)
+  const seed = hashOf(id), span = SNACK_CYCLE_MIN_MS + seed % (SNACK_CYCLE_MAX_MS - SNACK_CYCLE_MIN_MS + 1), delay = -((now + seed % span) % span)
   return `--snack-span:${span}ms;--snack-delay:${delay}ms`
 }

@@ -30,6 +30,7 @@ test('seated poses get spare detail when the walking variants share the budget',
   frame.draw('<use href="#kF"/>', walker, true)
   const defs = frame.defs(8500)
   expect(defs.includes('id="cs0kF" transform="translate(-1 -2) scale(0.25)"')).toBe(true)
-  expect(defs.includes('id="cs0fA" transform="translate(-1 -2) scale(0.5)"')).toBe(true)
+  expect(defs.includes('id="cs0fA" transform="translate(-1 -2) scale(0.25)"')).toBe(true)
+  expect(defs.includes('shape-rendering="geometricPrecision"')).toBe(true)
   expect(defs.length <= 8500).toBe(true)
 })

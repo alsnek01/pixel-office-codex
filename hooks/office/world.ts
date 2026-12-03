@@ -35,13 +35,15 @@ const IDLE_MS = 8000
 const DWELL_MS = 1200
 /** The shortest stay at a station: long enough to see the drawer open. */
 const STATION_DWELL_MS = 2000
-const FIRST_VISIT_MS = 3000
-const VISIT_PAUSE_MS = 4500
-const VISIT_PAUSE_JITTER_MS = 7000
-const VISIT_RETRY_MS = 12_000
-const VISIT_REST_MS = 12_000
-const VISIT_REST_JITTER_MS = 16_000
-const MAX_OCCUPANTS_FOR_VISIT = 2
+/** Arrival opportunities, including the first: five to ten minutes apart. */
+export const VISIT_INTERVAL_MIN_MS = 300_000
+export const VISIT_INTERVAL_MAX_MS = 600_000
+/** Each visitor's stay starts on arrival at its seat. */
+export const VISIT_STAY_MIN_MS = 300_000
+export const VISIT_STAY_MAX_MS = 600_000
+export const VISIT_GROUP_MAX = 3
+const visitInterval = (seed: string): number =>
+  VISIT_INTERVAL_MIN_MS + hashOf(seed) % (VISIT_INTERVAL_MAX_MS - VISIT_INTERVAL_MIN_MS + 1)
 
 export const emptyIntent = (): OfficeIntent => ({ workers: {} })
 export const emptyScene = (): OfficeScene => ({ walkers: [] })
@@ -78,7 +80,7 @@ export const ensureMain = (intent: OfficeIntent, now: number): OfficeIntent =>
   intent.workers[MAIN] === undefined ? withWorker(intent, MAIN, now, worker => worker) : intent
 
 export const toolStarted = (intent: OfficeIntent, id: string, callId: string, act: OfficeAct, now: number): OfficeIntent =>
-  withWorker(intent, id, now, worker => ({ ...worker, running: { ...worker.running, [callId]: { act, at: now } } }))
+  withWorker(intent, id, now, worker => ({ ...without(worker, 'doneAt'), running: { ...worker.running, [callId]: { act, at: now } } }))
 
 export const toolFinished = (intent: OfficeIntent, id: string, callId: string, now: number): OfficeIntent => {
   const worker = intent.workers[id]
@@ -492,12 +494,12 @@ const rotationOf = (
   previous: OfficeScene['rotation'], roster: ReadonlySet<string>, now: number,
 ): OfficeScene['rotation'] => {
   if (roster.size === 0) return undefined
-  if (previous?.order.length === roster.size && previous.order.every(key => roster.has(key))) return previous
+  if (previous?.cadence === 2 && previous.order.length === roster.size && previous.order.every(key => roster.has(key))) return previous
   const known = previous?.order.filter(key => roster.has(key)) ?? []
   const newKeys = [...roster].filter(key => !known.includes(key))
   newKeys.sort((a, b) => hashOf(a + now) - hashOf(b + now))
-  const firstVisit = now + FIRST_VISIT_MS + hashOf(String(now)) % FIRST_VISIT_MS
-  return { order: [...newKeys, ...known], nextVisitAt: previous?.nextVisitAt ?? firstVisit }
+  const firstVisit = now + visitInterval('first:' + now)
+  return { order: [...newKeys, ...known], nextVisitAt: previous?.cadence === 2 ? previous.nextVisitAt : firstVisit, cadence: 2 }
 }
 
 /**
@@ -512,10 +514,6 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
   let { janitor, cleanedAt } = scene
   const availableCast = new Set(roster)
   let rotation = rotationOf(scene.rotation, availableCast, now)
-  const castChanged = rotation !== scene.rotation
-  const pauseAfterVisit = (id: string): void => {
-    if (rotation !== undefined) rotation = { ...rotation, nextVisitAt: now + VISIT_PAUSE_MS + hashOf(id) % VISIT_PAUSE_JITTER_MS }
-  }
   const takeAppearance = (): string | undefined => {
     if (rotation === undefined) return undefined
     const inUse = new Set(walkers.map(walker => walker.appearance))
@@ -523,6 +521,9 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
     if (choice !== undefined) rotation = { ...rotation, order: [...rotation.order.filter(key => key !== choice), choice] }
     return choice
   }
+  const canReassign = (one: OfficeWalker): boolean => one.appearance !== undefined && (
+    one.visitUntil !== undefined || (one.act === 'idle' && intent.workers[one.id]?.doneAt !== undefined)
+  )
 
   for (let walker of scene.walkers) {
     const isHome = walker.act === 'leave' && destOf(walker) === 'din' && now >= walker.arriveAt
@@ -532,7 +533,6 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
       cleanedAt = now
       isChanged = true
     } else if (walker.visitUntil !== undefined && (isHome || walker.appearance === undefined || !availableCast.has(walker.appearance))) {
-      pauseAfterVisit(walker.id)
       isChanged = true
     } else if (walker.kind !== 'janitor' && isHome) {
       departed.push(walker.id)
@@ -552,12 +552,12 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
     }
   }
 
-  if (castChanged && rotation !== undefined) {
-    // Reserve the already visible crew's appearances before any new arrivals.
+  if (rotation !== undefined) {
+    // Fill old bunny fallbacks as soon as an appearance becomes free again.
     for (const [i, walker] of walkers.entries()) {
       if (walker.appearance !== undefined) continue
       const appearance = takeAppearance()
-      if (appearance !== undefined) walkers[i] = { ...walker, appearance }
+      if (appearance !== undefined) { walkers[i] = { ...walker, appearance }; isChanged = true }
     }
   }
 
@@ -583,10 +583,8 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
         continue
       }
       const free = takeAppearance()
-      const resting = rotation !== undefined && free === undefined && act !== 'idle'
-        ? others.find(one => one.appearance !== undefined && (
-          one.visitUntil !== undefined || (one.act === 'idle' && intent.workers[one.id]?.doneAt !== undefined)
-        ))
+      const resting = rotation !== undefined && free === undefined
+        ? others.find(canReassign)
         : undefined
       if (resting !== undefined) {
         walkers = walkers.filter(one => one.id !== resting.id)
@@ -594,8 +592,6 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
         if (resting.visitUntil === undefined) {
           reassigned.add(resting.id)
           departed.push(resting.id)
-        } else {
-          pauseAfterVisit(resting.id)
         }
       }
       const spot = pickSpot({ kind: worker.kind, route: [] }, act, others)
@@ -633,7 +629,8 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
     const isFinishingErrand =
       now < current.arriveAt && isAtStation && worker !== undefined && Object.keys(worker.running).length === 0
 
-    if ((isDwelling || isFinishingErrand) && act !== current.act) {
+    const calledFromRest = (current.act === 'idle' || current.act === 'rest') && act !== 'idle' && act !== 'rest'
+    if ((isDwelling || isFinishingErrand) && act !== current.act && !calledFromRest) {
       continue
     }
     const spot = pickSpot(current, act, others)
@@ -661,26 +658,41 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
 
   if (!hasJanitor && janitor === undefined && intent.compactAt !== undefined && intent.compactAt > (cleanedAt ?? 0)) {
     const door = pointOf('din')
-    const round = walk(door, JANITOR_ROUTE, now, JANITOR_SPEED)
-    const appearance = takeAppearance()
+    const free = takeAppearance()
+    const resting = rotation !== undefined && free === undefined ? walkers.find(canReassign) : undefined
+    // A visitor can answer a cleaning call too; keep its physical starting point.
+    const entry = resting === undefined ? undefined : reroute(resting, 'din', now, 'leave')
+    const round = entry === undefined ? walk(door, JANITOR_ROUTE, now, JANITOR_SPEED)
+      : walk(entry.from, [...entry.route, ...JANITOR_ROUTE.slice(1)], now, JANITOR_SPEED)
+    if (resting !== undefined) {
+      walkers = walkers.filter(one => one.id !== resting.id)
+      if (resting.visitUntil === undefined) departed.push(resting.id)
+    }
+    const cleaner: MovingWalker = {
+      id: 'janitor', kind: 'janitor', cast: 'plain', look: 0, title: 'Janitor', act: 'leave', ...round,
+      ...optional('appearance', free ?? resting?.appearance),
+      ...optional('bornAt', resting === undefined ? now : undefined),
+    }
+    if (resting !== undefined && now >= resting.arriveAt) cleaner.previousPose = { spot: destOf(resting), act: resting.act }
     walkers = [
       ...walkers,
-      { id: 'janitor', kind: 'janitor', cast: 'plain', look: 0, title: 'Janitor', act: 'leave', bornAt: now, ...round, ...optional('appearance', appearance) },
+      cleaner,
     ]
     janitor = { startedAt: now, level: intent.compactLevel ?? 0, arriveAt: round.arriveAt }
     isChanged = true
   }
 
-  if (rotation !== undefined && now >= rotation.nextVisitAt && !walkers.some(walker => walker.visitUntil !== undefined)) {
-    rotation = { ...rotation, nextVisitAt: now + VISIT_RETRY_MS }
-    const seat = SUB_SEATS.find(one => one !== 'cof' && !walkers.some(walker => destOf(walker) === one))
-    if (seat !== undefined && walkers.length <= MAX_OCCUPANTS_FOR_VISIT) {
+  if (rotation !== undefined && now >= rotation.nextVisitAt) {
+    rotation = { ...rotation, nextVisitAt: now + visitInterval('arrival:' + now) }
+    const seats = SUB_SEATS.filter(one => one !== 'cof' && !walkers.some(walker => destOf(walker) === one))
+    const groupSize = 1 + hashOf('group:' + now) % VISIT_GROUP_MAX
+    for (const [i, seat] of seats.slice(0, groupSize).entries()) {
       const appearance = takeAppearance()
       if (appearance !== undefined) {
         const route = walk(pointOf('din'), routeBetween('din', seat), now, SPEED, 'idle')
-        const visitUntil = route.arriveAt + VISIT_REST_MS + hashOf(appearance + now) % VISIT_REST_JITTER_MS
+        const visitUntil = route.arriveAt + VISIT_STAY_MIN_MS + hashOf(appearance + now) % (VISIT_STAY_MAX_MS - VISIT_STAY_MIN_MS + 1)
         walkers.push({
-          id: `cast-visitor-${now}`, kind: 'sub', cast: 'plain', look: 0, title: 'Visitor', act: 'idle',
+          id: `cast-visitor-${now}-${i}`, kind: 'sub', cast: 'plain', look: 0, title: 'Visitor', act: 'idle',
           seat, bornAt: now, appearance, visitUntil, ...route,
         })
       }

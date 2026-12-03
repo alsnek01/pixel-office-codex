@@ -5,14 +5,17 @@ import type { Engine } from 'claude-code/testing'
 import type { On, ProcessRunResult, ToolCallInput, ToolCallResult } from 'claude-code'
 import type { OfficeIntent, OfficeScene, OfficeWorker } from '../types'
 import { desiredAct, emptyIntent, ensureMain, spawned, toolStarted, turnStarted } from './office/world'
+import { TEST_CHARACTER_PNG } from './office/test-sheet'
+import { renderOffice } from './office/scene'
 
 const INTENT = { plugin: 'pixel-office-codex', key: 'intent' } as const
 
-const setup = (on: On, persisted?: OfficeIntent) => {
+const setup = (on: On, persisted?: OfficeIntent, persistedScene?: OfficeScene) => {
   const clock = mock.clock(on, { now: 1000 })
   mock.session(on)
   let intent: OfficeIntent = persisted ?? { workers: {} }
-  let scene: OfficeScene = { walkers: [] }
+  let scene: OfficeScene = persistedScene ?? { walkers: [] }
+  let folder: 'missing' | 'empty' | 'unreadable' | 'characters' = 'empty'
   const calls: ToolCallInput[] = []
   let reply: (e: ToolCallInput) => ToolCallResult | Promise<ToolCallResult> = () => ({ result: {} })
   let scan: Pick<ProcessRunResult, 'exitCode' | 'stdout' | 'stderr'> = { exitCode: 0, stdout: '[]', stderr: '' }
@@ -29,6 +32,12 @@ const setup = (on: On, persisted?: OfficeIntent) => {
     return saved
   })
   on('session.model', () => ({ value: 'claude-sonnet-4-6' }))
+  on('state.get', { plugin: 'pixel-office-codex', key: 'scene' }, async (_, e, next) => {
+    const got = await next(e)
+    return persistedScene !== undefined && got.value?.version === 0
+      ? { value: { value: { shape: 'scene-8', value: persistedScene }, version: 0 } }
+      : got
+  })
   on('state.set', { plugin: 'pixel-office-codex', key: 'scene' }, async (_, e, next) => {
     const saved = await next(e)
     if (saved.value?.isSet) scene = e.value.value
@@ -37,8 +46,14 @@ const setup = (on: On, persisted?: OfficeIntent) => {
   on('tool.call', (_, e) => { calls.push(e); return reply(e) })
   on('process.run', () => { scans += 1; return { value: { ...scan, isStdoutTruncated: false, isStderrTruncated: false } } })
   on('env.get', () => ({ value: 'C:/office-test' }))
-  on('fs.list', () => ({ value: [] }))
-  on('fs.read', () => ({ value: { base64: '' } }))
+  on('fs.list', () => {
+    if (folder === 'missing') throw new Error('ENOENT: no such file')
+    return { value: folder === 'empty' ? [] : [{ name: 'custom.png', kind: 'file' as const, isLink: false, size: 512, mtimeMs: 0 }] }
+  })
+  on('fs.read', (_, e) => {
+    if (e.path.endsWith('cast.json')) throw new Error('ENOENT: no such file')
+    return { value: { base64: folder === 'characters' ? TEST_CHARACTER_PNG : '' } }
+  })
   on('ui.log', () => ({ value: undefined }))
   on('theme.set', () => ({ value: { isDrawn: true, requestId: 'backdrop' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
@@ -51,6 +66,7 @@ const setup = (on: On, persisted?: OfficeIntent) => {
     clock, calls, intent: () => intent, scene: () => scene, scans: () => scans,
     reply: (answer: typeof reply) => { reply = answer },
     scan: (answer: typeof scan) => { scan = answer },
+    folder: (value: typeof folder) => { folder = value },
   }
 }
 
@@ -103,6 +119,57 @@ const staleIntent = () => {
   }
   return intent
 }
+
+for (const folder of ['missing', 'empty', 'unreadable'] as const) {
+  test(`override ${folder} folder starts with normal bunnies and valid SVG references`, async ($, on) => {
+    const h = setup(on)
+    h.folder(folder)
+    await sessionStart($)
+    await h.clock.settle()
+    expect(h.scene().walkers).toHaveLength(1)
+    expect(h.scene().walkers[0]?.appearance).toBeUndefined()
+    expect(h.scene().rotation).toBeUndefined()
+    const svg = renderOffice(h.scene(), 1000)
+    const ids = new Set([...svg.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]))
+    expect([...svg.matchAll(/(?:href="#|url\(#)([\w-]+)/g)].every(m => ids.has(m[1]))).toBe(true)
+  })
+}
+
+test('saved override appearances are cleared before the reload backdrop, and adding the folder switches back', async ($, on) => {
+  const intent = ensureMain(emptyIntent(), 0)
+  const persisted: OfficeScene = {
+    walkers: [
+      { id: 'main', kind: 'main', cast: 'plain', look: 0, title: 'Claude', appearance: 'gone', act: 'idle', from: [323, 196], route: ['sa'], seat: 'sa', departAt: 0, arriveAt: 0 },
+      { id: 'old-visitor', kind: 'sub', cast: 'plain', look: 0, title: 'Visitor', appearance: 'gone-too', act: 'idle', from: [321, 97], route: ['ta'], seat: 'ta', departAt: 0, arriveAt: 0, visitUntil: 500_000 },
+    ], rotation: { order: ['gone', 'gone-too'], nextVisitAt: 400_000, cadence: 2 },
+  }
+  const h = setup(on, intent, persisted)
+  h.folder('missing')
+  await sessionStart($)
+  expect(h.scene().walkers).toHaveLength(1)
+  expect(h.scene().walkers[0]?.appearance).toBeUndefined()
+  expect(h.scene().rotation).toBeUndefined()
+  h.folder('characters')
+  await sessionStart($)
+  expect(h.scene().walkers[0]?.appearance).toBe('custom')
+  h.folder('missing')
+  await sessionStart($)
+  expect(h.scene().walkers[0]?.appearance).toBeUndefined()
+  expect(h.scene().rotation).toBeUndefined()
+  expect(renderOffice(h.scene(), 1000).includes('href="#cs')).toBe(false)
+})
+
+test('a loaded one-character folder uses that cast first and a bunny for simultaneous overflow', async ($, on) => {
+  const h = setup(on)
+  h.folder('characters')
+  await sessionStart($)
+  await h.clock.settle()
+  expect(h.scene().walkers[0]?.appearance).toBe('custom')
+  await spawnHelper($)
+  await h.clock.settle()
+  expect(h.scene().walkers.filter(w => w.appearance === 'custom')).toHaveLength(1)
+  expect(h.scene().walkers.find(w => w.id === 'helper')?.appearance).toBeUndefined()
+})
 
 for (const tool of ['Bash', 'PowerShell', 'mcp__codex__codex'] as const) {
   test(`sync ${tool}: appears before result, ends after result, leaves the scene`, async ($, on) => {

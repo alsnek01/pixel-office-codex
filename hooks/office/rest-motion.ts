@@ -3,8 +3,28 @@ import type { RestMotion } from './cast-config'
 import { POSE_MS } from './motion'
 import { hashOf } from './pixel'
 
-const SLOT_MS = 9_000
-const FINISH = 52
+export type RestPose = 'kF' | 'kS'
+const BOTH: readonly RestPose[] = ['kF', 'kS']
+// Wide, two-handed gestures need a front-facing lap; mirroring cannot fix them.
+export const REST_POSES: Readonly<Record<RestMotion, readonly RestPose[]>> = {
+  bounce: BOTH, phone: BOTH, selfie: BOTH, snack: BOTH, makeup: BOTH,
+  stretch: BOTH, sulk: ['kF'], camera: ['kF'], shy: BOTH, sip: BOTH,
+  craft: ['kF'], peek: BOTH, read: ['kF'], review: ['kF'], sing: BOTH,
+  doze: BOTH, chat: BOTH, share: BOTH,
+}
+export const REST_ACTIVITY_MS: Readonly<Record<RestMotion, number>> = {
+  bounce: 30_000, phone: 42_000, selfie: 38_000, snack: 46_000, makeup: 40_000,
+  stretch: 30_000, sulk: 36_000, camera: 42_000, shy: 32_000, sip: 44_000,
+  craft: 46_000, peek: 30_000, read: 50_000, review: 44_000, sing: 40_000,
+  doze: 52_000, chat: 46_000, share: 36_000,
+}
+export const REST_PAUSE_MS = 14_000
+export const restTiming = (motion: RestMotion, id: string): { active: number; pause: number } => {
+  const pace = .9 + hashOf(id) % 251 / 1000
+  return { active: Math.round(REST_ACTIVITY_MS[motion] * pace), pause: Math.round(REST_PAUSE_MS * pace) }
+}
+export const motionsForPose = (list: readonly RestMotion[], pose: RestPose): RestMotion[] =>
+  list.filter(motion => REST_POSES[motion].includes(pose))
 export const DEFAULT_REST: readonly RestMotion[] = ['stretch', 'sip']
 const use = (id: string, x = 0, y = 0): string => `<use href="#${id}" x="${x}" y="${y}"/>`
 const path = (d: string, fill: string): string => `<path d="${d}" fill="${fill}"/>`
@@ -54,7 +74,7 @@ const props: Readonly<Record<RestMotion, string>> = {
   shy: during('float', sweat),
   sip: during('lift', use('mugS', 9, 15.6)) + during('float', steam),
   craft: during('tap', line('M8.5 15l3 2.8', '#b0b7b5', .7) +
-    line('M7.6 14.1l1.2 1.2', '#ad895c', 1.25) + path('M11 18l3-.8.75 2.2-3 .8z', '#86a297')) + during('float', spark),
+    line('M7.6 14.1l1.2 1.2', '#ad895c', 1.25)) + during('float', spark),
   peek: during('float', sweat + alert),
   read: during('lift', book),
   review: during('tap', '<g transform="translate(0 2)">' + camera + '</g>'),
@@ -68,25 +88,25 @@ const props: Readonly<Record<RestMotion, string>> = {
 // Props are SVG definitions, so crowded frames share geometry; unused motions are trimmed.
 export const REST_DEFS = Object.entries(props).map(([id, body]) =>
   body === '' ? '' : `<g id="rest-${id}">${body}</g>`).join('')
-const CSS =
-  '.custom-rest{transform-origin:8px 21px}.rest-slot,.rest-float,.rest-flash,.rest-crumbs,.rest-bitten,.rest-bubble,.rest-page{opacity:0}' +
-  '@keyframes restFloat{13%,47%{opacity:0}19%,35%{opacity:1}47%{transform:translate(.65px,-2.4px)}}' +
-  '@keyframes restFlash{21%,26%,100%{opacity:0}22%{opacity:.9}23.5%{opacity:.35}}' +
-  '@keyframes restLift{4%,42%{transform:none}13%{transform:translateY(-1.6px)}32%{transform:translateY(-1.3px)}}' +
-  '@keyframes restTap{12%,20%,28%,43%{transform:none}16%,24%,32%{transform:translateY(.55px)}}' +
-  '@keyframes restReach{10%,45%{transform:none}22%,34%{transform:translate(2.6px,-1.25px)}}' +
-  '@keyframes restCamera{6%,42%{transform:none}16%,27%{transform:translateY(-3.5px)}34%{transform:translateY(-2.4px)}}' +
-  '@keyframes restSelfie{6%,43%{transform:none}16%,26%{transform:translate(2px,-4.4px) rotate(-8deg)}32%{transform:translate(1.6px,-3px)}}' +
-  '@keyframes restBite{4%,44%{transform:none}16%,23%{transform:translate(-1.15px,-5.3px)}30%,34%{transform:translate(-1.1px,-4.7px)}}' +
-  '@keyframes restWhole{21%{opacity:1}22%,100%{opacity:0}}@keyframes restBitten{21%,34%,100%{opacity:0}22%,31%{opacity:1}}' +
-  '@keyframes restCrumbs{21%,32%,100%{opacity:0}22%{opacity:1}29%{transform:translate(1px,2px) rotate(5deg)}}' +
-  '@keyframes restBubble{14%,42%,100%{opacity:0}22%{opacity:.7;transform:scale(.65)}37%{opacity:.8;transform:scale(1.25)}}' +
-  '@keyframes restPage{21%,35%,100%{opacity:0}24%{opacity:1;transform:scaleX(1)}31%{opacity:.85;transform:scaleX(-1)}}' +
-  '.rest-float{animation:restFloat var(--rest-detail)}.rest-flash{animation:restFlash var(--rest-detail)}' +
-  '.rest-lift{animation:restLift var(--rest-detail)}.rest-tap{animation:restTap var(--rest-detail)}.rest-reach{animation:restReach var(--rest-detail)}' +
-  '.rest-camera{animation:restCamera var(--rest-detail)}.rest-selfie{transform-origin:14px 13px;animation:restSelfie var(--rest-detail)}' +
-  '.rest-bite{animation:restBite var(--rest-detail)}.rest-whole{animation:restWhole var(--rest-detail)}.rest-bitten{animation:restBitten var(--rest-detail)}.rest-crumbs{animation:restCrumbs var(--rest-detail)}' +
-  '.rest-bubble{transform-origin:12px 12px;animation:restBubble var(--rest-detail)}.rest-page{transform-origin:8.3px 17px;animation:restPage var(--rest-detail)}' +
+// Each detail runs once within its activity in the full program, never a short sub-loop.
+const DETAILS: Readonly<Record<string, string>> = {
+  float: '0%,12%,46%,63%,96%,100%{opacity:0}20%,34%,73%,86%{opacity:1}44%,94%{transform:translate(.65px,-2.4px)}',
+  flash: '0%,23%,26%,72%,75%,100%{opacity:0}24%,73%{opacity:.9}',
+  lift: '0%,8%,38%,61%,91%,100%{transform:none}17%,27%,70%,80%{transform:translateY(-1.6px)}',
+  tap: '0%,18%,30%,64%,76%,100%{transform:none}22%,69%{transform:translateY(.55px)}',
+  reach: '0%,10%,47%,100%{transform:none}23%,36%,72%,86%{transform:translate(2.6px,-1.25px)}',
+  camera: '0%,8%,42%,62%,93%,100%{transform:none}18%,29%,69%,80%{transform:translateY(-3.5px)}',
+  selfie: '0%,8%,43%,61%,94%,100%{transform:none}18%,30%{transform:translate(2px,-4.4px) rotate(-8deg)}70%,81%{transform:translate(1.6px,-3px) rotate(4deg)}',
+  bite: '0%,7%,27%,60%,84%,100%{transform:none}14%,20%{transform:translate(-1.15px,-5.3px)}67%,74%{transform:translate(-1.1px,-4.7px)}',
+  whole: '0%,19.99%{opacity:1}20%,100%{opacity:0}',
+  bitten: '0%,19.99%,75%,100%{opacity:0}20%,74.99%{opacity:1}',
+  crumbs: '0%,20%,27%,74%,82%,100%{opacity:0}21%,75%{opacity:1}26%,81%{transform:translate(1px,2px) rotate(5deg)}',
+  bubble: '0%,10%,93%,100%{opacity:0}28%{opacity:.7;transform:scale(.65)}56%,76%{opacity:.8;transform:scale(1.25)}',
+  page: '0%,28%,35%,78%,85%,100%{opacity:0}29%,79%{opacity:1;transform:scaleX(1)}34%,84%{opacity:.85;transform:scaleX(-1)}',
+}
+const CSS = '.custom-rest{transform-origin:8px 21px}.rest-slot,.rest-float,.rest-flash,.rest-crumbs,.rest-bitten,.rest-bubble,.rest-page{opacity:0}' +
+  '.rest-selfie{transform-origin:14px 13px}.rest-bubble{transform-origin:12px 12px}.rest-page{transform-origin:8.3px 17px}' +
+  Object.keys(DETAILS).map(kind => '.rest-' + kind + '{animation:var(--rest-' + kind + ',none)}').join('') +
   '@media(prefers-reduced-motion:reduce){.custom-rest,.rest-slot,.rest-slot *{animation:none!important}.rest-slot{opacity:0!important}}'
 
 type Stop = readonly [number, string]
@@ -94,7 +114,7 @@ const BODY: Readonly<Record<RestMotion, readonly Stop[]>> = {
   bounce: [[8, 'scale(1.04,.94)'], [13, 'translateY(-1.6px) rotate(-4deg)'], [19, 'scale(1.03,.95)'], [25, 'translateY(-1.15px) rotate(4deg)'], [33, 'scale(1.02,.97)'], [38, 'none']],
   phone: [[11, 'rotate(3deg)'], [18, 'rotate(4deg)'], [22, 'translateY(-1px) scaleY(1.08)'], [28, 'rotate(-3deg)'], [36, 'rotate(1deg)']],
   selfie: [[8, 'rotate(2deg)'], [17, 'translateY(-.45px) rotate(-4deg)'], [25, 'rotate(-4deg)'], [34, 'scale(1.025,.98)']],
-  snack: [[12, 'rotate(2deg)'], [19, 'rotate(3deg) scaleY(.98)'], [23, 'scaleY(1.02)'], [26, 'scaleY(.975)'], [29, 'scaleY(1.01)'], [32, 'scaleY(.98)'], [42, 'rotate(-1deg)']],
+  snack: Array.from({ length: 22 }, (_, i): Stop => [11 + i * 1.7, i % 2 === 0 ? 'scaleY(.985)' : 'scaleY(1.008)']),
   makeup: [[10, 'rotate(-3deg)'], [28, 'rotate(-2deg)']],
   stretch: [[15, 'scale(.97,1.10)'], [27, 'scale(.97,1.10)']],
   sulk: [[10, 'skewX(-3deg) scale(.97,.98)'], [29, 'skewX(-3deg) scale(.97,.98)']],
@@ -116,42 +136,53 @@ export type RestGesture = {
   props: (side: boolean) => string
 }
 
-/** Each distinct motion list has one schedule. CSS continues even between scene redraws. */
+/** Shared schedules, with a stable personal pace and an empty-handed gap after every activity. */
 export const restFrame = () => {
-  const programs = new Map<string, { name: string; css: string }>()
+  const programs = new Map<string, { name: string; css: string; span: number }>()
   return {
-    gesture: (walker: OfficeWalker, now: number, list: readonly RestMotion[]): RestGesture | undefined => {
+    gesture: (walker: OfficeWalker, now: number, requested: readonly RestMotion[], pose: RestPose = 'kF'): RestGesture | undefined => {
+      const list = motionsForPose(requested, pose)
       if (list.length === 0) return undefined
       const key = list.join(',')
       let program = programs.get(key)
-      const count = list.length
       if (program === undefined) {
         const name = 'restProgram' + programs.size
-        let body = '', css = ''
+        const span = list.reduce((sum, motion) => sum + REST_ACTIVITY_MS[motion] + REST_PAUSE_MS, 0)
+        let body = '', css = '', start = 0
         list.forEach((motion, i) => {
-          const pct = (n: number): string => Number(((100 * i + n) / count).toFixed(3)) + '%'
-          body += `${pct(0)}{transform:none}${BODY[motion].map(([n, transform]) => `${pct(n)}{transform:${transform}}`).join('')}${pct(FINISH)}{transform:none}`
+          const active = REST_ACTIVITY_MS[motion]
+          const pct = (n: number): string => Number(((start + active * n / 100) / span * 100).toFixed(4)) + '%'
+          body += pct(0) + '{transform:none}' + BODY[motion].map(([n, transform]) => pct(n / 52 * 100) + '{transform:' + transform + '}').join('') + pct(100) + '{transform:none}'
           if (props[motion] !== '') {
-            css += `@keyframes ${name}s${i}{0%,${pct(0)},${pct(FINISH)},100%{opacity:0}${pct(5)},${pct(42)}{opacity:1}}`
+            const slot = name + 's' + i
+            css += '@keyframes ' + slot + '{0%,' + pct(0) + ',' + pct(100) + ',100%{opacity:0}' + pct(3) + ',' + pct(96) + '{opacity:1}}'
+            let variables = ''
+            const details = new Set([...props[motion].matchAll(/class="rest-([a-z]+)"/g)].map(m => m[1] ?? ''))
+            for (const kind of details) {
+              const frames = DETAILS[kind]
+              if (frames === undefined) continue
+              const detail = slot + kind
+              css += '@keyframes ' + detail + '{' + frames.replace(/([\d.]+)%/g, (_, n: string) => pct(Number(n))) + '}'
+              variables += ';--rest-' + kind + ':' + detail + ' var(--rest-clock)'
+            }
+            css += '.' + slot + '{animation:' + slot + ' var(--rest-clock)' + variables + '}'
           }
+          start += active + REST_PAUSE_MS
         })
-        css += `@keyframes ${name}{${body}100%{transform:none}}`
-        program = { name, css }
+        css += '@keyframes ' + name + '{' + body + '100%{transform:none}}'
+        program = { name, css, span }
         programs.set(key, program)
       }
-      const elapsed = now - walker.arriveAt - POSE_MS - hashOf(walker.id) % 2200
-      const duration = count * SLOT_MS
-      // A later visit can open with another gesture even if the break is short.
-      const first = hashOf(walker.id + ':rest') % count * SLOT_MS
-      const phase = ((elapsed + first) % duration + duration) % duration
-      const delay = elapsed < 0 && first === 0 ? -elapsed : -phase
-      const clock = `${duration}ms ease-in-out ${delay}ms infinite both`
+      const pace = restTiming(list[0]!, walker.id).active / REST_ACTIVITY_MS[list[0]!]
+      const duration = Math.round(program.span * pace)
+      const elapsed = now - walker.arriveAt - POSE_MS - 3000 - hashOf(walker.id + walker.arriveAt) % 5001
+      const delay = elapsed < 0 ? -elapsed : -(elapsed % duration)
+      const clock = duration + 'ms ease-in-out ' + delay + 'ms infinite both'
       const { name } = program
       return {
-        draw: sprite => `<g class="custom-rest" style="animation:${name} ${clock}">${sprite}</g>`,
-        props: side => `<g class="custom-rest" style="animation:${name} ${clock};--rest-detail:${SLOT_MS}ms ease-in-out ${delay}ms infinite both">` +
-          list.map((motion, i) => props[motion] === '' ? '' :
-            `<g class="rest-slot" style="animation:${name}s${i} ${clock}">${use('rest-' + motion, side ? 4 : 0)}</g>`).join('') + '</g>',
+        draw: sprite => '<g class="custom-rest" style="animation:' + name + ' ' + clock + '">' + sprite + '</g>',
+        props: side => '<g class="custom-rest" style="animation:' + name + ' ' + clock + ';--rest-clock:' + clock + '">' +
+          list.map((motion, i) => props[motion] === '' ? '' : '<g class="rest-slot ' + name + 's' + i + '" data-rest-motion="' + motion + '">' + use('rest-' + motion, side ? 4 : 0) + '</g>').join('') + '</g>',
       }
     },
     css: (): string => programs.size === 0 ? '' : CSS + [...programs.values()].map(program => program.css).join(''),

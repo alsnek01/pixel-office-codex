@@ -343,22 +343,29 @@ export const register: Register = on => {
   const codexByTask = new Map<string, string>()
   const pendingCodex = new Map<string, string | undefined>()
   const turns = new Map<string, string>()
+  let tickTimer: Timer | undefined
 
   on('session.start', async ($, e, next) => {
+    tickTimer?.cancel()
     codexByTask.clear()
     pendingCodex.clear()
     turns.clear()
-    const directory = await overrideDirectory($)
-    characterSheet = directory === undefined ? undefined : await loadCharacterSheet($, directory)
-    castConfig = directory === undefined || characterSheet === undefined ? undefined : await loadCastConfig($, directory)
+    // Reconcile persisted appearances before exposing the backdrop on every start/reload.
+    await serial($, async () => {
+      const directory = await overrideDirectory($)
+      characterSheet = directory === undefined ? undefined : await loadCharacterSheet($, directory)
+      castConfig = directory === undefined || characterSheet === undefined ? undefined : await loadCastConfig($, directory)
+      const now = await $.clock.now()
+      await update($, intentAtom, intent => endToolCodex(ensureMain(intent, now), now))
+      await step($)
+    })
     // Glass behind the chat: a bit darker and softer than before so the text reads
     // easily, while the office still shows through at the sides.
     await $.theme.set({ backdrop: { scene: SCENE, glass: { blur: 4, opacity: 0.8 } } })
     // In-memory task links do not survive a restart: drop tool-started Codex
     // workers; the PID scan brings back any run that is really still going.
-    note($, (intent, now) => endToolCodex(ensureMain(intent, now), now))
     noteModel($)
-    $.clock.every(1000, () => tick($))
+    tickTimer = $.clock.every(1000, () => tick($))
     sweep($, true)
 
     return next(e)

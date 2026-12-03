@@ -71,7 +71,7 @@ export type OfficeScene = {
   janitor?: { startedAt: number; level: number; arriveAt: number }
   cleanedAt?: number
   notes?: number
-  rotation?: { order: string[]; nextVisitAt: number }
+  rotation?: { order: string[]; nextVisitAt: number; cadence?: 2 }
 }
 
 declare module 'claude-code' {
