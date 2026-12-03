@@ -4,7 +4,8 @@ import type { EventWindow } from './expressions'
 import { emoteFrames, emoteStyle } from './game-feel'
 import type { EmoteEvent } from './game-feel'
 
-export const CHEW_PULSE_MS = 150
+// One om-nom beat: a big chew then a small one (about 1.6 beats per second).
+export const CHEW_PULSE_MS = 620
 export const HEAD_DIP_MS = 650
 export const CRUMB_MS = 390
 export const SNACK_CYCLE_MIN_MS = 50_000
@@ -22,11 +23,19 @@ export const SNACK_PLANS: Readonly<Record<SnackPersonality, SnackPlan>> = {
   dieting: { span: 76_000, start: 2500, bites: [33_000], finish: 35_000 },
 }
 export const snackPersonality = (id: string): SnackPersonality => id === 'main' ? DEFAULT_SNACK_PERSONALITY : SNACK_PERSONALITIES[hashOf(id) % SNACK_PERSONALITIES.length]!
-/** Milliseconds independent of the long cycle: four pulses, pause, repeat. */
-export const chewWindows = (kind: SnackPersonality): EventWindow[] => SNACK_PLANS[kind].bites.flatMap((bite, i, bites) => {
-  const final = i === bites.length - 1 || (kind === 'glutton' && i === 2)
-  return (final ? [0, 850] : [0, 850, 1700, 2550]).map(offset => [bite + offset, bite + offset + (final && offset ? 450 : 600)] as const)
-})
+/** Continuous chewing from each bite until the next one; a short pause only for
+ *  the bite itself (mouth busy) and a swallow after the last bite of a food. */
+export const CHEW_AFTER_BITE_MS = 320
+export const CHEW_BEFORE_BITE_MS = 220
+export const SWALLOW_AFTER_MS = 3200
+export const chewWindows = (kind: SnackPersonality): EventWindow[] => {
+  const { bites, second } = SNACK_PLANS[kind]
+  return bites.map((bite, i) => {
+    const next = bites[i + 1]
+    const last = next === undefined || (second !== undefined && bite < second && next >= second)
+    return [bite + CHEW_AFTER_BITE_MS, last ? bite + SWALLOW_AFTER_MS : next - CHEW_BEFORE_BITE_MS] as const
+  })
+}
 export const snackHappyWindows = (kind: SnackPersonality): EventWindow[] => {
   const { bites, second } = SNACK_PLANS[kind]
   return (second === undefined ? [bites[bites.length - 1]!] : [17_000, 36_000]).map(at => [at + 600, at + 600 + EVENT_MOMENTS.snackFinish[1]])
@@ -79,18 +88,23 @@ export const snackCss = (kind: SnackPersonality): string => {
   return css
 }
 export const SNACK_CSS = [
-  '@keyframes snackChew{0%,100%{transform:none}50%{transform:scale(var(--cheek-x,1.16),var(--cheek-y,1.3))}}',
-  '@keyframes snackMouth{0%,100%{transform:none}50%{transform:translateY(1.4px) scale(.8,var(--mouth-y,1.8))}}',
+  // Two uneven pulses per beat with eased in-betweens read as soft "om-nom"
+  // chewing; a single on/off pulse flickers.
+  '@keyframes snackChew{0%,100%{transform:none;animation-timing-function:ease-out}24%{transform:scale(var(--cheek-x,1.16),var(--cheek-y,1.3));animation-timing-function:ease-in-out}46%{transform:scale(1.03,1.06)}68%{transform:scale(calc(var(--cheek-x,1.16) * .96),calc(var(--cheek-y,1.3) * .9));animation-timing-function:ease-in}}',
+  '@keyframes snackMouth{0%,100%{transform:none;animation-timing-function:ease-out}24%{transform:translateY(1.4px) scale(.8,var(--mouth-y,1.8));animation-timing-function:ease-in-out}46%{transform:translateY(.3px) scale(.95,1.1)}68%{transform:translateY(1px) scale(.86,calc(var(--mouth-y,1.8) * .8));animation-timing-function:ease-in}}',
   `.resting{--chew:snackChew ${CHEW_PULSE_MS}ms var(--fast-delay) infinite;--snack-mouth:snackMouth ${CHEW_PULSE_MS}ms var(--fast-delay) infinite}`,
   '.chew-rest{animation:var(--chew-rest,none)}.chew-gate{opacity:0;animation:var(--chew-gate,none)}',
   '.snack{opacity:0;animation:var(--snack-time,none)}.snack-grip{animation:var(--snack-lift,none)}.snack-away{animation:var(--snack-away,none)}.snack-body{transform-origin:8px 21px;animation:var(--snack-body,none)}',
   '.snack-stage{opacity:0}' + Array.from({ length: 6 }, (_, i) => `.bite${i}{animation:var(--bite${i},none)}`).join(''),
   '.crumbs{opacity:0;animation:var(--snack-crumb,none)}.crumb-right{--crumb-x:1.7px}.snack-happy{opacity:0;animation:var(--snack-happy,none)}',
+  '@keyframes foodFirst{0%,49.99%{opacity:1}50%,100%{opacity:0}}@keyframes foodSecond{0%,49.99%{opacity:0}50%,100%{opacity:1}}',
+  '.food-carrot{animation:foodFirst calc(var(--snack-span) * 2) var(--food-delay) infinite steps(1,end)}.food-cake{opacity:0;animation:foodSecond calc(var(--snack-span) * 2) var(--food-delay) infinite steps(1,end)}',
   '.cookie-only{display:var(--cookie-display,none)}.carrot-only{display:var(--carrot-display,inline)}.snack-object{animation:var(--snack-object,none)}',
-  '@media(prefers-reduced-motion:reduce){.snack,.crumbs,.chew-gate,.snack-happy{animation:none!important;opacity:0!important}.snack-away,.chew-rest{animation:none!important;opacity:1!important}.snack-body{animation:none!important}.resting{--snack-head:none;--chew:none;--snack-mouth:none;--snack-eyes:none;--snack-paws:none;--snack-happy:none!important}}',
+  '@media(prefers-reduced-motion:reduce){.snack,.crumbs,.chew-gate,.snack-happy{animation:none!important;opacity:0!important}.snack-away,.chew-rest,.food-carrot{animation:none!important;opacity:1!important}.food-cake{animation:none!important;opacity:0!important}.snack-body{animation:none!important}.resting{--snack-head:none;--chew:none;--snack-mouth:none;--snack-eyes:none;--snack-paws:none;--snack-happy:none!important}}',
 ].join('')
 /** Stable long phase plus an independent 150 ms facial phase across redraws. */
 export const snackStyle = (id: string, now: number, kind = snackPersonality(id)): string => {
   const seed = hashOf(id), { span } = SNACK_PLANS[kind]
-  return `--snack-span:${span}ms;--snack-delay:${-((now + seed % span) % span)}ms;--fast-delay:${-((now + seed % span) % CHEW_PULSE_MS)}ms`
+  // Foods alternate per snack cycle (carrot, then cake) on the same stable clock.
+  return `--snack-span:${span}ms;--snack-delay:${-((now + seed % span) % span)}ms;--food-delay:${-((now + seed % span) % (2 * span))}ms;--fast-delay:${-((now + seed % span) % CHEW_PULSE_MS)}ms`
 }

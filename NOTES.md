@@ -13,7 +13,7 @@
 | `hooks/office/scene.ts` | 장면 전체의 CSS 애니메이션 SVG 렌더링 |
 | `hooks/office/art.ts`, `sky.ts` | 가구·조명·시간대별 창밖과 CSS |
 | `hooks/office/bunny.ts`, `casts.ts` | 토끼 그림·모델별 외형·털빛 |
-| `hooks/office/snack.ts` | 긴 당근 먹기·씹기·빈손 대기 |
+| `hooks/office/snack.ts` | 긴 간식 먹기(당근·딸기 케이크 번갈아)·씹기·빈손 대기 |
 | `hooks/office/rest-motion.ts`, `cast-config.ts` | 휴식 소품·허용 자세·시간표·설정 |
 | `hooks/office/characters.ts`, `png.ts`, `sheet-layout.ts`, `sheet-reference.ts` | PNG 읽기·시트 규격·SVG 변환·프레임 예산 |
 | `hooks/office/rgba-runs.ts`, `character-palette.ts` | 원본 RGBA 면 변환·단일 문서 호환 렌더러의 대체 티어 |
@@ -129,6 +129,8 @@
 - 한 모금·바라보기·다음 한 모금, 촬영·기다림·다음 촬영처럼 긴 간격으로 진행함
 - 소품·표정·몸짓을 같은 활동 시간표로 구동, 토끼의 씹기만 150ms 독립 루프와 표시 구간으로 분리함
 - 당근 성격별 반복 주기 50~76초, 기본 차분 성격은 76초 중 약 40.3초 식사함
+- 간식은 주기마다 당근 → 딸기 케이크 번갈아 바뀜 (다이어트 중은 쿠키 유지)
+- 씹기: 한 입마다 다음 입 직전까지 쉬지 않고 오물오물 (0.62초 박자, 큰 씹기 + 작은 씹기), 한 입 무는 순간만 잠깐 멈춤, 마지막 입 뒤 약 3초 삼키기
 - 한입 뒤 3~4회 빠르게 씹기·250ms 쉬기·다음 묶음·바라보기 순서, 장면 갱신 뒤에도 느린 주기와 빠른 씹기 위상 유지함
 
 ## 고해상도 셀화 규격

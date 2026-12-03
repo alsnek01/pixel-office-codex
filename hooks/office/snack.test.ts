@@ -11,13 +11,17 @@ import type { OfficeWalker } from '../../types'
 const sitter = (id: string, spot: string): OfficeWalker => ({ id, kind: 'sub', cast: 'plain', look: 0, title: '', act: 'idle', from: [...pointOf(spot)], route: [spot], departAt: 0, arriveAt: 0 })
 
 test('long snacks retain real-time quick chewing, bite dips and falling crumbs', () => {
-  expect(CHEW_PULSE_MS >= 120 && CHEW_PULSE_MS <= 200).toBe(true)
+  expect(CHEW_PULSE_MS >= 400 && CHEW_PULSE_MS <= 900).toBe(true)
   expect(HEAD_DIP_MS).toBe(650)
   expect(CRUMB_MS).toBe(390)
   const plan = SNACK_PLANS[DEFAULT_SNACK_PERSONALITY]
   expect(plan.finish - plan.start >= 30_000).toBe(true)
   for (const kind of SNACK_PERSONALITIES) {
-    expect(chewWindows(kind).every(([a, b]) => b - a >= 3 * CHEW_PULSE_MS && b - a <= 5 * CHEW_PULSE_MS)).toBe(true)
+    const windows = chewWindows(kind)
+    expect(windows.every(([a, b]) => b - a >= 3 * CHEW_PULSE_MS)).toBe(true)
+    // Chewing never stalls between bites of the same food: only the bite itself pauses it.
+    const { bites, second } = SNACK_PLANS[kind]
+    windows.slice(1).forEach(([a], i) => { if (second === undefined || bites[i + 1]! < second || bites[i]! >= second) expect(a - windows[i]![1] <= 600).toBe(true) })
     expect(snackCss(kind).includes('sn' + kind + 'Chewing')).toBe(true)
     const last = SNACK_PLANS[kind].bites.slice(-1)[0]!
     expect(snackHappyWindows(kind).some(([a]) => a >= last && a - last < 1000)).toBe(true)
