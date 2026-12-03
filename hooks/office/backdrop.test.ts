@@ -14,7 +14,7 @@ const scene: OfficeScene = { walkers: Array.from({ length: 6 }, (_, i) => ({
 // Deliberately distinct, large vector poses. No private PNG in the repository.
 const sheet: CharacterSheet = {
   keys: scene.walkers.map(w => w.appearance ?? ''), roster: scene.walkers.map(w => w.appearance ?? ''),
-  columns: scene.walkers.map((_, i) => ({ status: 'custom', pose: () => `<path fill="#${i}55" d="${'M0 0h1v1H0z'.repeat(3800)}"/>` })),
+  columns: scene.walkers.map((_, i) => ({ status: 'custom', pose: () => `<path fill="#${i}55" d="${'M0 0h1v1H0z'.repeat(1150)}"/>` })),
 }
 const options = { characters: sheet, daySeconds: 75600, castConfig: { motions: new Map(sheet.keys.map(key => [key, []])) } }
 
@@ -51,7 +51,7 @@ test('layers retain alignment, clock, references, order and one night veil', () 
     expect([...source.matchAll(/(?:href="#|url\(#)([\w-]+)/g)].every(m => ids.has(m[1]))).toBe(true)
   }
   expect((sources.join('').match(/class="night nt"/g) ?? []).length).toBe(1)
-  const pieces = splitSvgLayers('<svg><style></style><defs></defs><g opacity=".5">' + ['A', 'B', 'C'].map(id => `<path id="${id}" d="${'M0 0h1v1z'.repeat(9000)}"/>`).join('') + '</g></svg>', new Set())
+  const pieces = splitSvgLayers('<svg><style></style><defs></defs><g opacity=".5">' + ['A', 'B', 'C'].map(id => `<path id="${id}" d="${'M0 0h1v1z'.repeat(9000)}"/>`).join('') + '</g></svg>', new Set(), 3)
   expect(pieces?.length).toBe(3)
   expect(pieces?.map(p => p.match(/id="([ABC])"/)?.[1])).toEqual(['A', 'B', 'C'])
 })
@@ -79,12 +79,38 @@ test('animation rebasing changes delays without changing durations or geometry',
   expect(timed.includes('--rest-delay:-1125ms')).toBe(true)
 })
 
-test('override frames refresh at finite motion boundaries and stop when settled', () => {
+test('complete override timelines never schedule a direction, depth or seat redraw', () => {
   expect(nextCharacterFrameAt(scene, 10000)).toBeUndefined()
   const moving: OfficeScene = { walkers: [{ ...scene.walkers[0]!, from: [68, 64], route: ['d0'], act: 'type', desk: 0, departAt: 1000, arriveAt: 5000 }] }
   const boundary = nextCharacterFrameAt(moving, 1100)
-  expect(boundary !== undefined && boundary > 1100 && boundary <= 5000).toBe(true)
+  expect(boundary).toBeUndefined()
   expect(nextCharacterFrameAt(moving, 5002)).toBeUndefined()
+})
+
+test('six compact override poses prefer one SVG and retain continuous life', () => {
+  const tiny: CharacterSheet = { ...sheet, columns: sheet.columns.map(() => ({ status: 'custom', sourceScale: 4, pose: () => '<path fill="#ffeedd" d="M0 0h60v80H0z"/>' })) }
+  const layers = renderOfficeLayers(scene, 10000, { ...options, characters: tiny })
+  expect(layers.length).toBe(1)
+  expect(layers[0]?.includes('overrideBreath')).toBe(true)
+  expect(layers[0]?.includes('data-life-pose')).toBe(true)
+})
+
+test('overflow split always separates the same room and actors, with no depth repartition', () => {
+  const sources = renderOfficeLayers(scene, 10000, options)
+  expect(sources.length).toBe(2)
+  expect(sources[0]?.includes('data-office-layer="room"')).toBe(true)
+  expect(sources[0]?.includes('data-walker=')).toBe(false)
+  expect(sources[1]?.includes('data-office-layer="actors"')).toBe(true)
+  expect((sources[1]?.match(/data-walker=/g) ?? []).length).toBe(6)
+})
+
+test('exceptionally dense art retains a complete ordered timeline beyond eight documents', () => {
+  const svg = '<svg><style>@keyframes travel{to{transform:translateX(1px)}}</style><defs></defs>' +
+    Array.from({ length: 10 }, (_, i) => `<g data-piece="${i}" style="animation:travel 8s linear -2s both"><path d="${'M0 0h1v1z'.repeat(8500)}"/></g>`).join('') + '</svg>'
+  const layers = splitSvgLayers(svg, new Set())
+  expect(layers?.length).toBe(10)
+  expect(layers?.map(s => s.match(/data-piece="(\d+)"/)?.[1])).toEqual(Array.from({ length: 10 }, (_, i) => String(i)))
+  expect(layers?.every(s => s.length <= SVG_LAYER_LIMIT && s.includes('-2s both'))).toBe(true)
 })
 
 for (const surface of ['desktop', 'mobile'] as const) test(`RGBA compositing is accepted by the ${surface} Backdrop validator`, async ($, on) => {

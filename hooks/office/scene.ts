@@ -95,7 +95,7 @@ const showFrom = (at: number, now: number, body: string): string =>
 
 /** Shows `body` until `at`. */
 const showUntil = (at: number, now: number, body: string): string =>
-  at > now ? `<g style="${switchAt('hd', at - now)}">${body}</g>` : ''
+  at === Infinity ? body : at > now ? `<g style="${switchAt('hd', at - now)}">${body}</g>` : ''
 
 const use = (id: string, x: number, y: number, cls?: string): string =>
   `<use href="#${id}"${x === 0 ? '' : ` x="${x}"`}${y === 0 ? '' : ` y="${y}"`}${cls === undefined ? '' : ` class="${cls}"`}/>`
@@ -152,7 +152,7 @@ const JANITOR: Readonly<Record<Dir, string>> = {
 const WALK_DEFS = DIRS.map(dir => `<g id="walk-${dir}">${PERSON[dir]}</g>`).join('')
 
 /** A walk as CSS keyframes: one move, and which way the walker faces when. */
-const walking = (walker: OfficeWalker, name: string, now: number, shared: boolean, snapshot = false): { css: string; svg: string; defs: string; select?: (start: number, end: number) => string } => {
+const walking = (walker: OfficeWalker, name: string, now: number, shared: boolean, snapshot = false, compact = false): { css: string; svg: string; defs: string; select?: (start: number, end: number) => string } => {
   const previousAct = (walker as MovingWalker).previousPose?.act
   const wasResting = previousAct === 'idle' || previousAct === 'rest'
   const isResting = walker.act === 'idle' || walker.act === 'rest' || walker.act === 'leave'
@@ -201,7 +201,8 @@ const walking = (walker: OfficeWalker, name: string, now: number, shared: boolea
     if (used.has(dir)) {
       if (snapshot && !windows.some(w => w.dir === dir && w.start <= now && w.end > now)) continue
       css += `@keyframes ${name}${dir}{${facing[dir]}100%{opacity:0}}`
-      const sprite = departureFeel(snapshot || !shared || walker.kind === 'janitor' ? look[dir] : use(`walk-${dir}`, 0, 0), walker, now, completed, called)
+      const gait = `${shadow(0, 0)}<g class="compact-gait" style="animation-delay:-${now % 440}ms">${use('fA', -8, -21)}</g>`
+      const sprite = departureFeel(compact ? (dir === 'l' ? `<g transform="scale(-1 1)">${gait}</g>` : gait) : snapshot || !shared || walker.kind === 'janitor' ? look[dir] : use(`walk-${dir}`, 0, 0), walker, now, completed, called)
       const faceMarkup = snapshot ? sprite : `<g opacity="0" style="animation:${name}${dir} ${timing}">${sprite}</g>`
       facings.set(dir, faceMarkup)
       body += faceMarkup
@@ -513,6 +514,8 @@ type OfficeRenderOptions = {
   activeCodex?: ReadonlySet<string>
   /** Event-refreshed override frames omit invisible future poses/depth slices. */
   snapshot?: boolean
+  /** Budget fallback: one walking cell and CSS gait, with the full route clock. */
+  compactWalk?: boolean
 }
 const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderOptions = {}, quality?: number, keepPriority = true): string => {
   const characters = characterFrame(opts.characters)
@@ -532,7 +535,7 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
   let glow = ''
 
   scene.walkers.forEach((walker, i) => {
-    const walk = walking(walker, `k${i}`, now, opts.characters === undefined, opts.snapshot)
+    const walk = walking(walker, `k${i}`, now, opts.characters === undefined, opts.snapshot, opts.compactWalk)
     const resting = walker.act === 'idle' || walker.act === 'rest'
     const cast = walker.appearance
     const gesture = resting && cast !== undefined && opts.characters?.roster.includes(cast)
@@ -555,7 +558,7 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
       walks.push({ walker, svg: `<g${style}>${characters.draw(walk.svg, walker)}</g>`, select: walk.select === undefined ? undefined : (start, end) => `<g${style}>${characters.draw(walk.select?.(start, end) ?? '', walker)}</g>` })
     }
     if (pose !== undefined && (!opts.snapshot || walker.arriveAt <= now)) {
-      let body = characters.draw(pose.body, walker, walker.arriveAt <= now, rest?.hasEvents === true, now)
+      let body = characters.draw(pose.body, walker, true, rest?.hasEvents === true, now)
       if (rest === undefined && now < walker.arriveAt + 520) body = body.replace(/<use href="#(?:cs\d+)?(?:kB|kF|kS)"[^>]*\/>/g, tag => {
         const x = tag.match(/ x="([^"]+)"/)?.[1] ?? '0', y = tag.match(/ y="([^"]+)"/)?.[1] ?? '0'
         return `<g transform="translate(${x} ${y})">${settleSprite(tag.replace(/ [xy]="[^"]+"/g, ''), walker, now)}</g>`
@@ -595,7 +598,7 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
       layer.push({
         y: desk.top + 27,
         order: -1,
-        svg: `<path class="chf" d="M${desk.cx - 5} ${desk.top + 17}h10v3h-10z"/>${use('chb', desk.cx - 8, desk.top + 6)}`,
+        svg: showUntil(sitter?.arriveAt ?? Infinity, now, `<path class="chf" d="M${desk.cx - 5} ${desk.top + 17}h10v3h-10z"/>${use('chb', desk.cx - 8, desk.top + 6)}`),
       })
     }
     if (sitter === undefined) {
@@ -644,9 +647,9 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
     // The top stays in view and a wide window crops the floor: the board is up there.
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ${-TITLE_BAR} ${W} ${H + TITLE_BAR}" preserveAspectRatio="xMidYMin meet" shape-rendering="auto">`,
     // Long loops keep their phase across redraws instead of starting over.
-    `<style>${CSS}${MOTION}${nightCss(opts.dark === true, opts.daySeconds)}.cd{animation-delay:-${now % 96_000}ms}${opts.characters === undefined ? '' : OVERRIDE_LIFE_CSS + `.fa,.fb{animation-delay:-${now % 440}ms}`}${css}${rests.css()}${social.css()}${[...snackPrograms].map(snackCss).join('')}</style>`,
+    `<style>${CSS}${MOTION}${nightCss(opts.dark === true, opts.daySeconds)}.cd{animation-delay:-${now % 96_000}ms}${opts.characters === undefined ? '' : OVERRIDE_LIFE_CSS + `.fa,.fb{animation-delay:-${now % 440}ms}`}${opts.compactWalk ? '@keyframes compactGait{0%,100%{transform:rotate(-1.5deg)}25%,75%{transform:translateY(-.4px)}50%{transform:rotate(1.5deg)}}.compact-gait{animation:compactGait 440ms ease-in-out infinite;transform-origin:0px 0px}@media(prefers-reduced-motion:reduce){.compact-gait{animation:none}}' : ''}${css}${rests.css()}${social.css()}${[...snackPrograms].map(snackCss).join('')}</style>`,
     DEFS.replace('</defs>', `${walkDefs}${opts.characters === undefined ? '' : OVERRIDE_LIFE_DEFS}</defs>`),
-    ROOM,
+    `<g data-office-layer="room">${ROOM}</g><g data-office-layer="actors">`,
     back,
     paper(scene, janitor, now, false),
     bodies,
@@ -657,7 +660,7 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
     lit,
     over,
     `<g class="night">${NIGHT_LIGHTS}${glow}</g>`,
-    '</svg>',
+    '</g></svg>',
   ].join(''), new Set(scene.walkers.map(walker => walker.kind === 'main' ? 'claude' : walker.kind === 'janitor' ? 'janitor' : walker.cast)))
   if (markup.length > 118_000) markup = shareFrameMotion(markup)
   try {
@@ -671,40 +674,51 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
 /** Single-document compatibility renderer; built-in bunnies retain this path. */
 export const renderOffice = (scene: OfficeScene, now: number, opts: OfficeRenderOptions = {}): string => renderOfficeMarkup(scene, now, opts)
 
-/** Full-window transparent layers, sharing one render clock and painter order. */
+/** Prefer one complete CSS timeline. Overflow has two fixed semantic layers. */
 export const renderOfficeLayers = (scene: OfficeScene, now: number, opts: OfficeRenderOptions = {}): string[] => {
   const casts = new Set(scene.walkers.map(walker => walker.kind === 'main' ? 'claude' : walker.kind === 'janitor' ? 'janitor' : walker.cast))
   if (opts.characters === undefined) {
     const svg = renderOffice(scene, now, opts)
     if (svg.length <= SVG_LAYER_LIMIT - 2048) return [svg]
-    const layers = splitSvgLayers(svg, casts)
+    const layers = splitSvgLayers(svg, casts, 2, true)
     if (layers !== undefined) return layers
-    throw new Error('Bunny frame exceeds the layered backdrop budget')
+    throw new Error('Bunny frame exceeds the backdrop budget')
   }
-  const svg = renderOfficeMarkup(scene, now, { ...opts, snapshot: true }, 0, true).replace('<svg ', '<svg width="100%" height="100%" data-character-quality="0" data-priority-quality="0" ')
-  const layers = splitSvgLayers(svg, casts)
-  if (layers !== undefined) return layers
-  throw new Error('Exact RGBA character frame exceeds the layered backdrop budget')
-}
-
-/** Redraw only at a direction, depth or pose boundary; CSS still moves the feet. */
-export const nextCharacterFrameAt = (scene: OfficeScene, now: number): number | undefined => {
-  const depths = [...DESKS.flatMap(d => [d.top, d.top + 27]), ...scene.walkers.map(w => poseOf(w)?.y).filter((y): y is number => y !== undefined)]
-  let next = Infinity
-  const consider = (at: number): void => { if (at > now + .001) next = Math.min(next, at) }
-  for (const walker of scene.walkers) {
-    if (walker.arriveAt + POSE_MS <= now) continue
-    const track = motionOf(walker)
-    consider(walker.departAt); consider(walker.departAt + POSE_MS); consider(walker.departAt + 380); consider(walker.arriveAt); consider(walker.arriveAt + POSE_MS)
-    for (let i = 1; i < track.length; i += 1) {
-      const a = track[i - 1], b = track[i]
-      if (a === undefined || b === undefined) continue
-      consider(b.at)
-      for (const depth of depths) if ((a.point[1] - depth) * (b.point[1] - depth) < 0) consider(a.at + (b.at - a.at) * (depth - a.point[1]) / (b.point[1] - a.point[1]))
+  const hires = opts.characters.columns.some(column => column.status === 'custom' && (column.sourceScale ?? 1) > 1)
+  const candidates: string[] = []
+  const tiers = hires ? 4 : 13
+  for (let quality = 0; quality < tiers; quality += 1) {
+    const svg = renderOfficeMarkup(scene, now, { ...opts, snapshot: false }, quality, false)
+      .replace('<svg ', '<svg width="100%" height="100%" data-character-quality="' + quality + '" ')
+    const single = splitSvgLayers(svg, casts, 1)
+    if (single !== undefined) return single
+    candidates.push(svg)
+    // A faithful pixel split wins over destructive spatial downsampling.
+    if (!hires) {
+      const layers = splitSvgLayers(svg, casts, 2, true)
+      if (layers !== undefined) return layers
     }
   }
-  return Number.isFinite(next) ? next : undefined
+  for (const svg of candidates) {
+    const layers = splitSvgLayers(svg, casts, 2, true)
+    if (layers !== undefined) return layers
+  }
+  if (!opts.compactWalk && scene.walkers.some(walker => walker.arriveAt > now)) {
+    return renderOfficeLayers(scene, now, { ...opts, compactWalk: true })
+  }
+  if (hires) {
+    // No snapshot timer: even the exceptional split contains every future
+    // depth/pose gate and remains unchanged until a real scene event.
+    const layers = splitSvgLayers(candidates[0] ?? '', casts)
+    if (layers !== undefined) return layers
+  }
+  // Malformed/noisy art cannot grow the host tree indefinitely. Preserve the
+  // scene and its clocks; callers can report the bounded bunny fallback.
+  return renderOfficeLayers(scene, now, { dark: opts.dark, daySeconds: opts.daySeconds, activeCodex: opts.activeCodex })
 }
+
+/** Direction/depth/seat changes are already encoded in the complete SVG. */
+export const nextCharacterFrameAt = (_scene: OfficeScene, _now: number): number | undefined => undefined
 
 const ACTS: Readonly<Record<OfficeAct, string>> = {
   type: 'is typing at the desk',

@@ -67,6 +67,7 @@ export type OfficeWalker = {
 /** What the backdrop draws. */
 export type OfficeScene = {
   walkers: OfficeWalker[]
+  activeCodex?: string[]
   level?: number
   janitor?: { startedAt: number; level: number; arriveAt: number }
   cleanedAt?: number

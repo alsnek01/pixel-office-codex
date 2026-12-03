@@ -120,7 +120,7 @@ const staleIntent = () => {
   return intent
 }
 
-for (const surface of ['desktop', 'mobile'] as const) test(`real ${surface} backdrop refreshes an override at its next motion boundary`, async ($, on) => {
+for (const surface of ['desktop', 'mobile'] as const) test(`real ${surface} backdrop keeps a complete override timeline across motion boundaries`, async ($, on) => {
   const h = setup(on)
   h.folder('characters')
   await sessionStart($)
@@ -132,9 +132,25 @@ for (const surface of ['desktop', 'mobile'] as const) test(`real ${surface} back
   const before = JSON.stringify(await ui.drawn())
   expect(before.includes('data-character-quality')).toBe(true)
   const now = h.clock.now(), boundary = nextCharacterFrameAt(h.scene(), now)
-  expect(boundary !== undefined).toBe(true)
-  await h.clock.advance(Math.ceil((boundary ?? now) - now) + 1)
-  expect(JSON.stringify(await ui.drawn()) !== before).toBe(true)
+  expect(boundary).toBeUndefined()
+  await h.clock.advance(250)
+  expect(JSON.stringify(await ui.drawn())).toBe(before)
+  await ui.unmount()
+})
+
+test('one minute in a settled override cafe does not reload the backdrop', async ($, on) => {
+  const h = setup(on)
+  h.folder('characters')
+  await sessionStart($)
+  await h.clock.advance(120_000)
+  const ui = await $.ui.mount({ plugin: 'pixel-office-codex', surface: 'desktop', component: 'Backdrop', props: { scene: 'office', plugin: 'pixel-office-codex', glass: false } })
+  const first = JSON.stringify(await ui.drawn())
+  let changes = 0
+  for (let second = 0; second < 60; second += 1) {
+    await h.clock.advance(1000)
+    if (JSON.stringify(await ui.drawn()) !== first) changes += 1
+  }
+  expect(changes).toBe(0)
   await ui.unmount()
 })
 

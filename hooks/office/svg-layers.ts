@@ -1,6 +1,6 @@
 export const SVG_LAYER_LIMIT = 122_000
-// Optional happy cells double the visible pose definitions. Keep exact RGBA
-// and reserve additional layers instead of reducing the character palette.
+// Normal overflow is fixed room + actors. Exceptional noisy high-resolution
+// art may need more whole-subtree documents, fixed for the complete timeline.
 export const SVG_LAYER_COUNT = 16
 const TIMING_RESERVE = 2048
 type Element = { open: string; body: string; close: string; whole: string }
@@ -55,7 +55,7 @@ const elements = (source: string): Element[] => {
 }
 
 /** Split the ordered painting, never the pixels within a character pose. */
-export const splitSvgLayers = (svg: string, _casts: ReadonlySet<string>, maxLayers = SVG_LAYER_COUNT): string[] | undefined => {
+export const splitSvgLayers = (svg: string, _casts: ReadonlySet<string>, maxLayers = SVG_LAYER_COUNT, fixed = false): string[] | undefined => {
   const root = elements(svg)[0]
   if (root === undefined) return undefined
   const top = elements(root.body), definitions = new Map<string, string>()
@@ -85,6 +85,21 @@ export const splitSvgLayers = (svg: string, _casts: ReadonlySet<string>, maxLaye
     return root.open + '<style>' + localCss(styles, body + defs) + '</style><defs>' + defs + '</defs>' + body + root.close
   }
   const result: string[] = []
+  if (maxLayers === 1) {
+    const packed = document(paint.map(node => node.whole).join(''))
+    return packed.length <= SVG_LAYER_LIMIT - TIMING_RESERVE ? [packed] : undefined
+  }
+  if (fixed) {
+    // Stable semantic documents, never repartitioned at a depth/seat boundary.
+    for (const role of ['room', 'actors']) {
+      const body = paint.filter(node => node.open.includes(`data-office-layer="${role}"`)).map(node => node.whole).join('')
+      if (body === '') return undefined
+      const packed = document(body)
+      if (packed.length > SVG_LAYER_LIMIT - TIMING_RESERVE) return undefined
+      result.push(packed)
+    }
+    return result
+  }
   let body = '', packed = ''
   const append = (node: Element, before = '', after = ''): boolean => {
     const whole = before + node.whole + after

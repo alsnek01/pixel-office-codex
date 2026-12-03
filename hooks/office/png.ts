@@ -131,7 +131,7 @@ const paeth = (a: number, b: number, c: number): number => {
 
 /** Decode only the expected sheet dimensions, checking CRC, Adler and output bounds. */
 export const decodePng = (data: Uint8Array, width: number, height: number): Png => {
-  if (data.length > 2 * 1024 * 1024 || u32(data, 0) !== 0x89504e47 || u32(data, 4) !== 0x0d0a1a0a) invalid()
+  if (data.length > 24 * 1024 * 1024 || width <= 0 || height <= 0 || width * height > 2880 * 5760 || u32(data, 0) !== 0x89504e47 || u32(data, 4) !== 0x0d0a1a0a) invalid()
   let depth = 0, color = -1, interlace = 0, ended = false, total = 0
   let palette = new Uint8Array(0), alpha = new Uint8Array(0)
   const parts: Uint8Array[] = []

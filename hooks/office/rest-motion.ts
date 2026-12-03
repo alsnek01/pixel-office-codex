@@ -144,7 +144,7 @@ export const restFrame = () => {
       const list = motionsForPose(requested, pose)
       if (list.length === 0) return undefined
       const pace = restTiming(list[0]!, walker.id).active / REST_ACTIVITY_MS[list[0]!]
-      const key = list.join(',') + ':' + pace
+      const key = list.join(',')
       let program = programs.get(key)
       if (program === undefined) {
         const name = 'restProgram' + programs.size
@@ -165,11 +165,11 @@ export const restFrame = () => {
           if (motion === 'sip') {
             for (const at of [17, 70]) nod += pct(at - 3) + '{transform:none}' + pct(at) + ',' + pct(at + 9) + '{transform:rotate(2deg) translateY(.1px)}' + pct(at + 13) + '{transform:none}'
           } else if (motion === 'snack') {
-            // Four quick pulses, a pause, then four more. Convert real 150 ms
-            // pulses to the paced program so a calm character still chews quickly.
+            // Four nominal 150 ms pulses, a pause, then four more. Share the
+            // schedule; each character's duration keeps pulses within 135–173 ms.
             for (const bite of [20, 74]) {
               const t = active * bite / 100
-              const at = (ms: number): string => pct((t + ms / pace) / active * 100)
+              const at = (ms: number): string => pct((t + ms) / active * 100)
               nod += at(-190) + '{transform:none}'
               for (const group of [0, 850]) for (let pulse = 0; pulse < 4; pulse += 1) {
                 const ms = group + pulse * CHEW_PULSE_MS

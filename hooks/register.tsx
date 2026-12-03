@@ -5,7 +5,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, SessionContextUsage, Timer } from 'claude-code'
 
 import type { OfficeIntent } from '../types'
-import { describeOffice, nextCharacterFrameAt, renderOfficeLayers } from './office/scene'
+import { describeOffice, renderOfficeLayers } from './office/scene'
 import { officeBackdrop, retimeOfficeLayers } from './office/backdrop'
 import { loadCastConfig } from './office/cast-config'
 import type { CastConfig } from './office/cast-config'
@@ -83,9 +83,12 @@ const step = async ($: EngineInterface): Promise<void> => {
   const intent = await read($, intentAtom)
   const scene = await read($, sceneAtom)
   const moved = advance(scene, intent, now, characterSheet?.roster)
+  const activeCodex = connectedCodex(intent)
+  const sameCodex = JSON.stringify(activeCodex) === JSON.stringify(scene.activeCodex ?? [])
+  const nextScene = moved.scene === scene && sameCodex ? scene : { ...moved.scene, activeCodex }
 
-  if (moved.scene !== scene) {
-    await update($, sceneAtom, () => moved.scene)
+  if (nextScene !== scene) {
+    await update($, sceneAtom, () => nextScene)
   }
   if (moved.departed.length > 0) {
     await update($, intentAtom, current => dropWorkers(current, moved.departed))
@@ -345,11 +348,11 @@ export const register: Register = on => {
   const pendingCodex = new Map<string, string | undefined>()
   const turns = new Map<string, string>()
   let tickTimer: Timer | undefined
-  let frameTimer: Timer | undefined
+  let reportedBudgetFallback = false
 
   on('session.start', async ($, e, next) => {
     tickTimer?.cancel()
-    frameTimer?.cancel()
+    reportedBudgetFallback = false
     codexByTask.clear()
     pendingCodex.clear()
     turns.clear()
@@ -529,14 +532,18 @@ export const register: Register = on => {
     if ((e.surface !== 'desktop' && e.surface !== 'mobile') || !isOurs) {
       return next(e)
     }
-    const [scene, intent, now] = await Promise.all([read($, sceneAtom), read($, intentAtom), $.clock.now()])
-    const activeCodex = new Set(connectedCodex(intent))
+    // Intent changes that do not change the visible scene must not reload an
+    // interactive SVG iframe. step publishes the display-relevant Codex ids.
+    const [scene, now] = await Promise.all([read($, sceneAtom), $.clock.now()])
+    const activeCodex = new Set(scene.activeCodex ?? [])
 
     const sources = renderOfficeLayers(scene, now, { characters: characterSheet, castConfig, activeCodex, daySeconds: localDaySeconds(now) })
+    if (!reportedBudgetFallback && scene.walkers.some(walker => characterSheet?.roster.includes(walker.appearance ?? '')) &&
+      !sources.some(source => /id="cs\d/.test(source))) {
+      $.ui.log('pixel-office-codex: character art exceeds the bounded SVG budget; built-in characters retained. Use a clean flat-color sheet with fewer small regions.')
+      reportedBudgetFallback = true
+    }
     const finishedAt = characterSheet === undefined ? now : await $.clock.now()
-    frameTimer?.cancel()
-    const nextFrame = characterSheet === undefined ? undefined : nextCharacterFrameAt(scene, now)
-    frameTimer = nextFrame === undefined ? undefined : $.clock.after(Math.max(1, Math.ceil(nextFrame - finishedAt)), () => $.ui.invalidate('ui.render'))
     return officeBackdrop(retimeOfficeLayers(sources, finishedAt - now), describeOffice(scene))
   }).catch(($, e, next) => next(e))
 }

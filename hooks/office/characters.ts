@@ -1,14 +1,15 @@
 import type { EngineInterface } from 'claude-code'
 import type { OfficeWalker } from '../../types'
 import { decodePng } from './png'
-import { CHARACTER_ID, CHARACTER_SHEET_FILE, COLUMNS, POSES, SHEET, HAPPY_ROWS, SHEET_MAX_ROWS } from './sheet-layout'
+import { CHARACTER_ID, CHARACTER_SHEET_FILE, COLUMNS, POSES, SHEET, HAPPY_ROWS, SHEET_MAX_ROWS, sheetGeometry } from './sheet-layout'
 import { ORIGINAL_COLUMNS } from './sheet-reference'
 import { paintSamples } from './character-palette'
 import type { Sample } from './character-palette'
 import { rgbaRuns } from './rgba-runs'
 import { livingPose } from './override-life'
+import { prepareRegionTrace } from './region-tracer'
 
-type Column = { status: 'empty' | 'original' } | { status: 'custom'; happyRows?: ReadonlySet<number>; pose: (quality: number, row: number) => string }
+type Column = { status: 'empty' | 'original' } | { status: 'custom'; sourceScale?: number; happyRows?: ReadonlySet<number>; pose: (quality: number, row: number) => string }
 export type CharacterSheet = {
   columns: readonly Column[]
   keys: readonly string[]
@@ -45,11 +46,12 @@ export const CHARACTER_QUALITIES = PROFILES.length
 const DETAIL_PRIORITY = new Map(['kF', 'kS', 'rd', 'kB'].map((pose, i) => [POSES.findIndex(one => one === pose), i]))
 const POSE_USE = /href="#(fS|fA|fB|bS|bA|bB|sS|sA|kB|kF|kS|rd)"/g
 
-const columnPixels = (rgba: Uint8Array, column: number, height: number): Uint8Array => {
-  const out = new Uint8Array(SHEET.cellWidth * height * 4)
+const columnPixels = (rgba: Uint8Array, column: number, height: number, scale: number): Uint8Array => {
+  const cellWidth = SHEET.cellWidth * scale, width = SHEET.width * scale
+  const out = new Uint8Array(cellWidth * height * 4)
   for (let y = 0; y < height; y += 1) {
-    const at = (y * SHEET.width + column * SHEET.cellWidth) * 4
-    out.set(rgba.subarray(at, at + SHEET.cellWidth * 4), y * SHEET.cellWidth * 4)
+    const at = (y * width + column * cellWidth) * 4
+    out.set(rgba.subarray(at, at + cellWidth * 4), y * cellWidth * 4)
   }
   return out
 }
@@ -111,19 +113,23 @@ const vectorPose = (pixels: Uint8Array, row: number, profile: Profile): string =
 
 const emptyColumn: Column = { status: 'empty' }
 
-const readColumn = async (pixels: Uint8Array, originalHash?: string): Promise<Column> => {
+const readColumn = async (pixels: Uint8Array, originalHash?: string, sourceScale = 1): Promise<Column> => {
   let visible = false
   for (let i = 3; i < pixels.length; i += 4) if (pixels[i] !== 0) { visible = true; break }
   if (!visible) return emptyColumn
-  if (originalHash !== undefined) {
+  if (originalHash !== undefined && sourceScale === 1) {
     const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', pixels))
     const hash = Array.from(digest, v => v.toString(16).padStart(2, '0')).join('')
     if (hash === originalHash) return { status: 'original' }
   }
   // New characters cost only a PNG decode at startup. Cache SVG poses on first use.
   const cache = new Map<number, string>()
+  // Reuse color segmentation/contours for tolerance retries, with bounded
+  // per-column retention. SVG results remain cached for all requested poses.
+  const traces = new Map<number, ReturnType<typeof prepareRegionTrace>>()
   const happyRows = new Set<number>()
-  const cellSize = SHEET.cellWidth * SHEET.cellHeight * 4
+  const cellWidth = SHEET.cellWidth * sourceScale, cellHeight = SHEET.cellHeight * sourceScale
+  const cellSize = cellWidth * cellHeight * 4
   for (let row = POSES.length; row < SHEET_MAX_ROWS; row += 1) {
     for (let i = row * cellSize + 3; i < Math.min(pixels.length, (row + 1) * cellSize); i += 4) {
       if (pixels[i] !== 0) { happyRows.add(row); break }
@@ -131,11 +137,30 @@ const readColumn = async (pixels: Uint8Array, originalHash?: string): Promise<Co
   }
   return {
     status: 'custom',
+    sourceScale,
     happyRows,
     pose: (quality, row) => {
-      const key = quality * SHEET_MAX_ROWS + row
+      const tier = sourceScale > 1 ? Math.min(quality, 3) : quality
+      const key = tier * SHEET_MAX_ROWS + row
       const cached = cache.get(key)
       if (cached !== undefined) return cached
+      if (sourceScale > 1) {
+        const cell = pixels.subarray(row * cellSize, (row + 1) * cellSize)
+        let trace = traces.get(row)
+        if (trace === undefined) {
+          trace = prepareRegionTrace(cell, cellWidth, cellHeight, {
+            flat: true, scale: sourceScale, colors: 32, tolerance: .65 * sourceScale, smoothing: 1.5 * sourceScale,
+            speckArea: 10 * sourceScale * sourceScale, speckContrast: 60,
+          })
+          if (traces.size >= 8) traces.delete(traces.keys().next().value ?? row)
+          traces.set(row, trace)
+        }
+        const paths = trace(([.65, .95, 1.3, 1.7][tier] ?? .65) * sourceScale)
+        if (tier === 3) traces.delete(row)
+        const result = `<g transform="scale(${1 / sourceScale})">${paths}</g>`
+        cache.set(key, result)
+        return result
+      }
       const profile = PROFILES[quality] ?? PROFILES[0]
       const cell = pixels.subarray(row * SHEET.cellWidth * SHEET.cellHeight * 4, (row + 1) * SHEET.cellWidth * SHEET.cellHeight * 4)
       const paths = 'bits' in profile
@@ -155,19 +180,20 @@ const sheetOf = (columns: Column[], keys: string[]): CharacterSheet => {
 /** PNG-only workflow: empty and unchanged atlas columns need no user sidecar. */
 export const readCharacterPng = (bytes: Uint8Array, width: number) => {
   if (bytes.length < 24) throw new Error('Missing PNG dimensions')
-  const height = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(20)
-  if (height < SHEET.height || height > SHEET_MAX_ROWS * SHEET.cellHeight || height % SHEET.cellHeight !== 0) throw new Error('Expected 12 to 15 pose rows')
-  return decodePng(bytes, width, height)
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const actualWidth = view.getUint32(16), height = view.getUint32(20)
+  const geometry = sheetGeometry(actualWidth, height, width === SHEET.width ? 10 : 1)
+  return { ...decodePng(bytes, actualWidth, height), ...geometry }
 }
 export const readCharacterSheet = async (bytes: Uint8Array): Promise<CharacterSheet> => {
-  const { rgba, height } = readCharacterPng(bytes, SHEET.width)
-  const columns = await Promise.all(COLUMNS.map((_, col) => readColumn(columnPixels(rgba, col, height), ORIGINAL_COLUMNS[col])))
+  const { rgba, height, scale } = readCharacterPng(bytes, SHEET.width)
+  const columns = await Promise.all(COLUMNS.map((_, col) => readColumn(columnPixels(rgba, col, height, scale), ORIGINAL_COLUMNS[col], scale)))
   return sheetOf(columns, [...COLUMNS])
 }
 
 async function readPng($: EngineInterface, path: string): Promise<Uint8Array> {
   const { base64 } = await $.fs.read(path, { as: 'bytes' })
-  if (base64.length > Math.ceil(2 * 1024 * 1024 / 3) * 4) throw new Error('Character PNG exceeds 2 MiB')
+  if (base64.length > Math.ceil(24 * 1024 * 1024 / 3) * 4) throw new Error('Character PNG exceeds 24 MiB')
   return Uint8Array.from(atob(base64), ch => ch.charCodeAt(0))
 }
 
@@ -191,7 +217,8 @@ export async function loadCharacterSheet($: EngineInterface, directory: string):
     try {
       const atlas = await readCharacterSheet(await readPng($, `${directory}/${CHARACTER_SHEET_FILE}`))
       columns.splice(0, columns.length, ...atlas.columns)
-    } catch {
+    } catch (error) {
+      $.ui.log(`pixel-office-codex: ${CHARACTER_SHEET_FILE}: ${error instanceof Error ? error.message : String(error)}; built-in characters retained`)
       skipped += 1
     }
   }
@@ -201,7 +228,8 @@ export async function loadCharacterSheet($: EngineInterface, directory: string):
     try {
       const bytes = await readPng($, `${directory}/${name}`)
       const original = COLUMNS.findIndex(column => column === key)
-      const strip = await readColumn(readCharacterPng(bytes, SHEET.cellWidth).rgba, ORIGINAL_COLUMNS[original])
+      const decoded = readCharacterPng(bytes, SHEET.cellWidth)
+      const strip = await readColumn(decoded.rgba, ORIGINAL_COLUMNS[original], decoded.scale)
       if (strip.status !== 'custom') continue
       if (original < 0) {
         keys.push(key)
@@ -209,7 +237,8 @@ export async function loadCharacterSheet($: EngineInterface, directory: string):
       } else {
         columns[original] = strip
       }
-    } catch {
+    } catch (error) {
+      $.ui.log(`pixel-office-codex: ${name}: ${error instanceof Error ? error.message : String(error)}; built-in characters retained`)
       skipped += 1
     }
   }
@@ -254,10 +283,11 @@ export const characterFrame = (sheet: CharacterSheet | undefined): {
         let body = '<defs>'
         for (const [id, { col, row, settled, main }] of used) {
           const tier = forcedQuality !== undefined && keepPriority && (settled || main) ? 0 : upgrades.get(id) ?? (settled ? settledQuality : quality)
-          const step = PROFILES[tier]?.step ?? 1
           const column = sheet.columns[col]
+          const hires = column?.status === 'custom' && (column.sourceScale ?? 1) > 1
+          const step = hires ? 1 : PROFILES[tier]?.step ?? 1
           const paths = column?.status === 'custom' ? column.pose(tier, row) : ''
-          const smooth = tier < RGBA_PROFILES.length
+          const smooth = hires || tier < RGBA_PROFILES.length
           const key = smooth + ':' + step + ':' + paths
           const existing = shared.get(key)
           if (existing !== undefined) {
