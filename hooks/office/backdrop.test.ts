@@ -62,12 +62,13 @@ test('bunny output and its single interactive Svg stay unchanged', () => {
   expect(officeBackdrop(renderOfficeLayers(bunny, 1000), 'Bunnies')).toMatchObject({ type: 'Svg', props: { isInteractive: true } })
 })
 
-test('original colors, low alpha and single-pixel detail survive RGBA packing', () => {
-  const svg = rgbaRuns(new Uint8Array([17, 34, 51, 7, 18, 35, 52, 255, 0, 0, 0, 0, 255, 255, 255, 255]), 2, 2)
-  expect(svg.includes('#11223307')).toBe(true)
+test('RGBA packing keeps original colors and single pixels, all opaque, no blending', () => {
+  const svg = rgbaRuns(new Uint8Array([17, 34, 51, 7, 18, 35, 52, 255, 0, 0, 0, 0, 255, 255, 255, 200]), 2, 2)
+  expect(svg.includes('#112233')).toBe(false)
   expect(svg.includes('#122334')).toBe(true)
-  expect(svg.includes('mix-blend-mode:plus-lighter')).toBe(true)
-  expect(svg.includes('isolation:isolate')).toBe(true)
+  expect(svg.includes('#fff"')).toBe(true)
+  expect(/#[0-9a-f]{8}"/.test(svg)).toBe(false)
+  expect(svg.includes('mix-blend-mode')).toBe(false)
 })
 
 test('animation rebasing changes delays without changing durations or geometry', () => {

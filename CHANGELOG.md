@@ -2,6 +2,11 @@
 
 Each version is a git tag (`vX.Y.Z`) and a GitHub release. Pin the one you have reviewed.
 
+## 0.12.2 — 2026-12-03
+
+- 사용자 캐릭터 픽셀을 모두 불투명으로 처리, 반투명 테두리가 겹쳐 자글거리던 문제 수정 (가산 합성 제거, 1/4픽셀 겹침으로 이음새 방지).
+- 사용자 캐릭터 사용 시 배경 렌더 기록(`~/.claude/pixel-office/render-diary.jsonl`, 최근 300회) 저장, 이동 문제 추적용.
+
 ## 0.12.1 — 2026-12-03
 
 - 사용자 캐릭터를 목에서 잘라 고개만 움직이던 방식 제거, 머리카락·얼굴이 몸과 따로 놀며 갈라지던 문제 수정.

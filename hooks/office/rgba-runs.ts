@@ -1,6 +1,8 @@
 import { paintSamples } from './character-palette'
 
-/** RGBA sample coverage; no contour fitting, speck removal or alpha cutoff. */
+const OVERLAP = .25
+
+/** Opaque pixel runs: half-transparent edge pixels are kept or dropped at alpha 128. */
 export const rgbaRuns = (pixels: Uint8Array, width: number, height: number, bits = 8, step = 1, colors = 0): string => {
   if (colors > 0) {
     const samples = []
@@ -17,10 +19,10 @@ export const rgbaRuns = (pixels: Uint8Array, width: number, height: number, bits
       const at = ((y + dy) * width + x + dx) * 4, a = pixels[at + 3] ?? 0
       r += (pixels[at] ?? 0) * a; g += (pixels[at + 1] ?? 0) * a; b += (pixels[at + 2] ?? 0) * a; alpha += a
     }
-    if (alpha === 0) return ''
-    const rgb = [r, g, b].map(c => hex(Math.min(255, Math.round(c / alpha / quantum) * quantum))).join('')
-    const a = Math.round(alpha / (step * step))
-    const full = rgb + (a === 255 ? '' : hex(a))
+    // Translucent pixels stacked over each other (overlapping runs, repeated
+    // copies of a pose) read as grain on screen; every drawn pixel is opaque.
+    if (alpha < 128 * step * step) return ''
+    const full = [r, g, b].map(c => hex(Math.min(255, Math.round(c / alpha / quantum) * quantum))).join('')
     return full.match(/^(.)\1(.)\2(.)\3(?:(.)\4)?$/) ? full.split('').filter((_, i) => i % 2 === 0).join('') : full
   }
   type Rectangle = { x: number; y: number; w: number; h: number; paint: string }
@@ -45,12 +47,10 @@ export const rgbaRuns = (pixels: Uint8Array, width: number, height: number, bits
   for (const { x, y, w, h, paint } of rectangles) {
     const prior = paints.get(paint), absolute = `M${x} ${y}`, relative = prior === undefined ? absolute : `m${x - prior.x} ${y - prior.y}`
     const move = relative.length < absolute.length ? relative : absolute
-    const close = `h-${w}`.length < `H${x}`.length ? `h-${w}` : `H${x}`
-    paints.set(paint, { d: (prior?.d ?? '') + `${move}h${w}v${h}${close}z`, x, y })
+    // A quarter-pixel overlap right and down hides antialiased seams between
+    // abutting opaque runs without any blending mode.
+    paints.set(paint, { d: (prior?.d ?? '') + `${move}h${w + OVERLAP}v${h + OVERLAP}H${x}z`, x, y })
   }
-  // Coverage must add inside an isolated transparent group. Source-over would
-  // turn abutting antialiased samples into dark seams. Alpha is kept verbatim.
-  return '<style>.rgbaPixels>path,.rgbaPixels>use{mix-blend-mode:plus-lighter}</style>' +
-    '<g class="rgbaPixels" stroke="none" style="isolation:isolate">' +
+  return '<g class="rgbaPixels" stroke="none">' +
     [...paints].map(([paint, { d }]) => `<path fill="#${paint}" d="${d}"/>`).join('') + '</g>'
 }
