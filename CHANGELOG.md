@@ -2,6 +2,12 @@
 
 Each version is a git tag (`vX.Y.Z`) and a GitHub release. Pin the one you have reviewed.
 
+## 0.12.5 — 2026-12-03
+
+- 안정화·정리: 렌더 추적 기록 코드 제거 (파일 쓰기 없음).
+- 설치 안내를 실제 앱 메뉴(+ → 플러그인 → 플러그인 관리)에 맞춤, 사용자 캐릭터는 시험 기능으로 표기.
+- 문서 이미지(preview, times, office.svg) 현재 토끼 버전으로 갱신.
+
 ## 0.12.4 — 2026-12-03
 
 - 사용자 캐릭터 휴식 동작 보류 (`CUSTOM_REST_MOTIONS = false`): 호흡·두리번만 유지, 벡터 파츠 그림 지원 후 재개.
@@ -15,7 +21,7 @@ Each version is a git tag (`vX.Y.Z`) and a GitHub release. Pin the one you have 
 ## 0.12.2 — 2026-12-03
 
 - 사용자 캐릭터 픽셀을 모두 불투명으로 처리, 반투명 테두리가 겹쳐 자글거리던 문제 수정 (가산 합성 제거, 1/4픽셀 겹침으로 이음새 방지).
-- 사용자 캐릭터 사용 시 배경 렌더 기록(`~/.claude/pixel-office/render-diary.jsonl`, 최근 300회) 저장, 이동 문제 추적용.
+- 사용자 캐릭터 사용 시 배경 렌더 기록 저장 (이동 문제 추적용, 0.12.5에서 제거).
 
 ## 0.12.1 — 2026-12-03
 

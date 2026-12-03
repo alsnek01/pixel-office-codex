@@ -4,7 +4,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, SessionContextUsage, Timer } from 'claude-code'
 
-import type { OfficeIntent, OfficeScene } from '../types'
+import type { OfficeIntent } from '../types'
 import { describeOffice, renderOfficeLayers } from './office/scene'
 import { officeBackdrop, retimeOfficeLayers } from './office/backdrop'
 import { loadCastConfig } from './office/cast-config'
@@ -37,26 +37,8 @@ const SCENE = 'office'
 let characterSheet: CharacterSheet | undefined
 let castConfig: CastConfig | undefined
 
-// Local render diary (last 300 Backdrop renders) next to the override folder, so
-// motion glitches seen in the real app can be traced afterwards. Never on the tick.
+// Custom-character frames take a moment to load in the host after a render.
 const MOUNT_LEAD_MS = 200
-const renderDiary: string[] = []
-let diaryWriting = false
-function noteRender($: EngineInterface, now: number, finishedAt: number, scene: OfficeScene, sources: readonly string[]): void {
-  renderDiary.push(JSON.stringify({
-    now, build: finishedAt - now, layers: sources.map(s => s.length),
-    walkers: scene.walkers.map(w => ({ id: w.id, look: w.appearance ?? w.cast, act: w.act, to: w.route[w.route.length - 1], from: w.from, dep: w.departAt - now, arr: w.arriveAt - now })),
-  }))
-  if (renderDiary.length > 300) renderDiary.splice(0, renderDiary.length - 300)
-  if (diaryWriting) return
-  diaryWriting = true
-  void (async () => {
-    try {
-      const directory = await overrideDirectory($)
-      if (directory !== undefined) await $.fs.write(directory.replace(/\/override-characters$/, '/render-diary.jsonl'), renderDiary.join(String.fromCharCode(10)) + String.fromCharCode(10))
-    } catch { /* diagnostics only */ } finally { diaryWriting = false }
-  })()
-}
 
 async function overrideDirectory($: EngineInterface): Promise<string | undefined> {
   try {
@@ -565,7 +547,6 @@ export const register: Register = on => {
       reportedBudgetFallback = true
     }
     const finishedAt = characterSheet === undefined ? now : await $.clock.now()
-    if (characterSheet !== undefined) noteRender($, now, finishedAt, scene, sources)
     // The host still has to load the new frame after this returns; start the
     // animations slightly ahead so a re-render never pulls walkers backwards.
     return officeBackdrop(retimeOfficeLayers(sources, finishedAt - now + (characterSheet === undefined ? 0 : MOUNT_LEAD_MS)), describeOffice(scene))

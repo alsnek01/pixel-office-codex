@@ -51,14 +51,14 @@ Claude 데스크톱 앱 채팅 뒤에 사무실 배경을 깔아 주는 테마
 
 ## 설치
 
-- 데스크톱 앱: 프롬프트 옆 **+** → Plugins → Add marketplace에 `alsnek01/pixel-office-codex` 입력 → Add plugin
+- 데스크톱 앱: 프롬프트 옆 **+** → 플러그인 → 플러그인 관리에서 마켓플레이스 `alsnek01/pixel-office-codex` 추가 후 설치
 - 터미널:
 
 ```bash
 claude plugin install pixel-office-codex --marketplace alsnek01/pixel-office-codex
 ```
 
-- 새 채팅부터 적용
+- 새 채팅부터 적용, 업데이트 후에는 앱 재시작 권장
 - 원본 pixel-office와 동시에 켜면 배경이 겹치므로 하나만 사용
 
 ## 내 캐릭터로 바꾸기
@@ -66,7 +66,7 @@ claude plugin install pixel-office-codex --marketplace alsnek01/pixel-office-cod
 - 사용자 설정의 `override-characters` 폴더에 캐릭터 PNG 배치, 새 채팅·세션 재시작·재로드 시 적용함
 - `characters.png`와 개별 PNG의 병용 지원, 새 이름의 PNG는 출연 후보에 자동 추가함
 - 선택 파일 `cast.json`으로 캐릭터별 휴식 동작 지정 가능: [시트 및 설정 규격](NOTES.md)
-- 현재 사용자 캐릭터 휴식 동작은 잠시 꺼 둠 (호흡·두리번만), 토끼는 성격별 당근 간식 사용
+- 현재 사용자 캐릭터는 시험 기능: 휴식 동작은 잠시 꺼 둠 (호흡·두리번만), PNG가 크면 화질 저하 가능, 토끼 버전 권장
 - 폴더 없음·빈 폴더·읽을 수 있는 캐릭터 PNG 없음은 기본 토끼와 당근 동작으로 복귀함
 - 폴더 삭제·이름 변경 후 새 채팅이나 같은 채팅 재로드 시 저장된 외형·방문자 정리, 폴더 복원 후 다시 적용함
 - 1x PNG는 원본 RGBA 우선, 2x·4x PNG는 평탄색 영역과 매끄러운 곡선으로 변환함
