@@ -6,15 +6,17 @@ import { expressionFrames, expressionStyle, restEvents } from './expressions'
 import type { EventWindow } from './expressions'
 import { emoteFrames, emoteStyle, emotes } from './game-feel'
 import type { EmoteEvent } from './game-feel'
+import { CHEW_PULSE_MS } from './snack-program'
 
-export type RestPose = 'kF' | 'kS'
+export type RestPose = 'kF' | 'kS' | 'fS'
 const BOTH: readonly RestPose[] = ['kF', 'kS']
+const STANDING: readonly RestPose[] = [...BOTH, 'fS']
 // Wide, two-handed gestures need a front-facing lap; mirroring cannot fix them.
 export const REST_POSES: Readonly<Record<RestMotion, readonly RestPose[]>> = {
-  bounce: BOTH, phone: BOTH, selfie: BOTH, snack: BOTH, makeup: BOTH,
-  stretch: BOTH, sulk: ['kF'], camera: ['kF'], shy: BOTH, sip: BOTH,
+  bounce: BOTH, phone: STANDING, selfie: BOTH, snack: BOTH, makeup: BOTH,
+  stretch: STANDING, sulk: ['kF'], camera: ['kF'], shy: BOTH, sip: STANDING,
   craft: ['kF'], peek: BOTH, read: ['kF'], review: ['kF'], sing: BOTH,
-  doze: BOTH, chat: BOTH, share: BOTH,
+  doze: BOTH, chat: STANDING, share: BOTH,
 }
 export const REST_ACTIVITY_MS: Readonly<Record<RestMotion, number>> = {
   bounce: 30_000, phone: 42_000, selfie: 38_000, snack: 46_000, makeup: 40_000,
@@ -141,12 +143,13 @@ export const restFrame = () => {
     gesture: (walker: OfficeWalker, now: number, requested: readonly RestMotion[], pose: RestPose = 'kF'): RestGesture | undefined => {
       const list = motionsForPose(requested, pose)
       if (list.length === 0) return undefined
-      const key = list.join(',')
+      const pace = restTiming(list[0]!, walker.id).active / REST_ACTIVITY_MS[list[0]!]
+      const key = list.join(',') + ':' + pace
       let program = programs.get(key)
       if (program === undefined) {
         const name = 'restProgram' + programs.size
         const span = list.reduce((sum, motion) => sum + REST_ACTIVITY_MS[motion] + REST_PAUSE_MS, 0)
-        let body = '', css = '', start = 0
+        let body = '', nod = '', css = '', start = 0
         const happy: EventWindow[] = [], events: EmoteEvent[] = []
         list.forEach((motion, i) => {
           const active = REST_ACTIVITY_MS[motion]
@@ -158,6 +161,24 @@ export const restFrame = () => {
           if (motion === 'doze') events.push({ kind: 'sleep', at: start + active * .58, duration: 1800 })
           const pct = (n: number): string => Number(((start + active * n / 100) / span * 100).toFixed(4)) + '%'
           body += pct(0) + '{transform:none}' + BODY[motion].map(([n, transform]) => pct(n / 52 * 100) + '{transform:' + transform + '}').join('') + pct(100) + '{transform:none}'
+          nod += pct(0) + '{transform:none}'
+          if (motion === 'sip') {
+            for (const at of [17, 70]) nod += pct(at - 3) + '{transform:none}' + pct(at) + ',' + pct(at + 9) + '{transform:rotate(2deg) translateY(.1px)}' + pct(at + 13) + '{transform:none}'
+          } else if (motion === 'snack') {
+            // Four quick pulses, a pause, then four more. Convert real 150 ms
+            // pulses to the paced program so a calm character still chews quickly.
+            for (const bite of [20, 74]) {
+              const t = active * bite / 100
+              const at = (ms: number): string => pct((t + ms / pace) / active * 100)
+              nod += at(-190) + '{transform:none}'
+              for (const group of [0, 850]) for (let pulse = 0; pulse < 4; pulse += 1) {
+                const ms = group + pulse * CHEW_PULSE_MS
+                nod += at(ms) + '{transform:rotate(.6deg)}' + at(ms + CHEW_PULSE_MS / 2) + '{transform:rotate(1.8deg) translateY(.1px)}' + at(ms + CHEW_PULSE_MS) + '{transform:rotate(.6deg)}'
+              }
+              nod += at(1600) + '{transform:none}'
+            }
+          }
+          nod += pct(100) + '{transform:none}'
           if (props[motion] !== '') {
             const slot = name + 's' + i
             css += '@keyframes ' + slot + '{0%,' + pct(0) + ',' + pct(100) + ',100%{opacity:0}' + pct(3) + ',' + pct(96) + '{opacity:1}}'
@@ -175,11 +196,11 @@ export const restFrame = () => {
           start += active + REST_PAUSE_MS
         })
         css += '@keyframes ' + name + '{' + body + '100%{transform:none}}'
+        css += '@keyframes ' + name + 'Nod{' + nod + '100%{transform:none}}'
         css += expressionFrames(name, span, happy) + emoteFrames(name, span, events)
         program = { name, css, span, events, happy: happy.length > 0 }
         programs.set(key, program)
       }
-      const pace = restTiming(list[0]!, walker.id).active / REST_ACTIVITY_MS[list[0]!]
       const duration = Math.round(program.span * pace)
       const elapsed = now - walker.arriveAt - POSE_MS - 3000 - hashOf(walker.id + walker.arriveAt) % 5001
       const delay = elapsed < 0 ? -elapsed : -(elapsed % duration)
@@ -189,10 +210,10 @@ export const restFrame = () => {
       const eventStyle = expressionStyle(name, eventClock) + ';' + emoteStyle(name, eventClock, program.events)
       return {
         hasEvents: program.happy,
-        draw: sprite => '<g class="custom-rest" style="--rest-delay:' + delay + 'ms;animation:' + name + ' ' + clock + ';' + eventStyle + '">' + sprite + emotes(program.events, pose === 'kS') +
+        draw: sprite => '<g class="custom-rest" style="--rest-delay:' + delay + 'ms;animation:' + name + ' ' + clock + ';--override-nod:' + name + 'Nod ' + clock + ';' + eventStyle + '">' + sprite + emotes(program.events, pose === 'kS') +
           (list.includes('snack') || list.includes('sip') ? '<g class="snack-happy" transform="scale(.1)"><use href="#snackSparkle"/></g>' : '') + '</g>',
-        props: side => '<g class="custom-rest" style="--rest-delay:' + delay + 'ms;animation:' + name + ' ' + clock + ';--rest-clock:' + clock + '">' +
-          list.map((motion, i) => props[motion] === '' ? '' : '<g class="rest-slot ' + name + 's' + i + '" data-rest-motion="' + motion + '">' + use('rest-' + motion, side ? 4 : 0) + '</g>').join('') + '</g>',
+        props: side => '<g class="custom-rest" style="--rest-delay:' + delay + 'ms;animation:' + name + ' ' + clock + ';--rest-clock:' + clock + ';--override-nod:' + name + 'Nod ' + clock + '">' +
+          list.map((motion, i) => props[motion] === '' ? '' : '<g class="rest-slot ' + name + 's' + i + '" data-rest-motion="' + motion + '"><g class="override-nod">' + use('rest-' + motion, side ? 4 : 0) + '</g></g>').join('') + '</g>',
       }
     },
     css: (): string => programs.size === 0 ? '' : CSS + [...programs.values()].map(program => program.css).join(''),

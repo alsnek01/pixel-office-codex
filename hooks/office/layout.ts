@@ -38,6 +38,9 @@ export const V: Readonly<Record<string, Pt>> = {
   frA: [305, TOP],
   frB: [320, TOP],
   cof: [366, TOP],
+  restCounter: [340, 82],
+  restWindow: [100, 82],
+  restPlant: [280, 198],
   m64: [64, MID],
   d0: [88, MID],
   m112: [112, MID],
@@ -102,6 +105,9 @@ const RUNS: readonly (readonly string[])[] = [
   ['kb', 'sa', 'sb', 'glA', 'glB'],
   ['m270', 'km'],
   ['b270', 'kb'],
+  ['frB', 'restCounter'],
+  ['t112', 'restWindow'],
+  ['b270', 'restPlant'],
 ]
 
 export const pointOf = (id: string): Pt => V[id] ?? [W / 2, H / 2]
@@ -284,6 +290,9 @@ export const SOFA_SEATS: Readonly<Record<string, number>> = { sa: 323, sb: 339 }
 // Keep the existing seat preference, alternating between the two tables.
 export const MAIN_SEATS: readonly string[] = ['sb', 'sa', 'ta', 'td', 'tb', 'te', 'tc', 'tf', 'cof']
 export const SUB_SEATS: readonly string[] = ['ta', 'td', 'tb', 'te', 'tc', 'tf', 'sb', 'sa', 'cof']
+/** Calm standing breaks on short branches of the existing walking graph. */
+export const STANDING_REST_SPOTS: readonly string[] = ['cof', 'restCounter', 'restWindow', 'restPlant']
+export const REST_SEATS: readonly string[] = SUB_SEATS.filter(spot => spot !== 'cof')
 
 /** The floor globe in the kitchen corner: its sphere's top-left pixel. */
 export const GLOBE = { x: 362, y: 165 } as const

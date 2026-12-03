@@ -41,6 +41,7 @@ import { compactSvg } from './svg'
 import { splitSvgLayers, SVG_LAYER_LIMIT } from './svg-layers'
 import { departureFeel, settleSprite } from './game-feel'
 import { socialFrame } from './social'
+import { lifeEnvelope, OVERRIDE_LIFE_CSS, OVERRIDE_LIFE_DEFS } from './override-life'
 
 const DESK_ACTS: ReadonlySet<OfficeAct> = new Set<OfficeAct>(['type', 'think', 'ask', 'rest'])
 
@@ -412,7 +413,7 @@ const poseOf = (walker: OfficeWalker, snack = false, rest?: RestGesture): Pose |
     body = use('sS', x - 8, y - 21)
   } else if (spot === 'frA' && walker.act === 'memory') {
     body = `<g class="rum">${use('bS', x - 8, y - 21)}</g>`
-  } else if (spot === 'kw') {
+  } else if (spot === 'kw' || walker.act === 'idle' || walker.act === 'rest') {
     body = use('fS', x - 8, y - 21)
   } else {
     body = use('bS', x - 8, y - 21)
@@ -538,12 +539,12 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
     const snacking = resting && !gesture
     const spot = destOf(walker)
     const seatPose = TABLE_SEATS[spot] !== undefined ? 'kS'
-      : SOFA_SEATS[spot] !== undefined || deskOfSpot(spot) !== undefined ? 'kF' : undefined
-    const solo = gesture && seatPose !== undefined ? rests.gesture(walker, now, opts.castConfig?.motions.get(cast) ?? DEFAULT_REST, seatPose)
+      : SOFA_SEATS[spot] !== undefined || deskOfSpot(spot) !== undefined ? 'kF' : 'fS'
+    const solo = gesture ? rests.gesture(walker, now, opts.castConfig?.motions.get(cast) ?? DEFAULT_REST, seatPose)
       : snacking ? snackGesture(walker.id, now, seatPose) : undefined
     if (snacking) snackPrograms.add(snackPersonality(walker.id))
     const rest = resting ? social.wrap(walker, solo) : undefined
-    const settledRest = rest === undefined ? undefined : { ...rest, draw: (sprite: string) => settleSprite(rest.draw(sprite), walker, now), props: (side: boolean) => settleSprite(rest.props(side), walker, now) }
+    const settledRest = rest === undefined ? undefined : { ...rest, draw: (sprite: string) => settleSprite(rest.draw(sprite), walker, now), props: (side: boolean) => settleSprite(gesture ? lifeEnvelope(rest.props(side), walker, now, seatPose === 'kS') : rest.props(side), walker, now) }
     const pose = poseOf(walker, false, settledRest)
     const style = ` data-walker="${walker.id.replace(/[&"<>]/g, '')}" class="person${i}"`
     css += walk.css
@@ -554,7 +555,7 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
       walks.push({ walker, svg: `<g${style}>${characters.draw(walk.svg, walker)}</g>`, select: walk.select === undefined ? undefined : (start, end) => `<g${style}>${characters.draw(walk.select?.(start, end) ?? '', walker)}</g>` })
     }
     if (pose !== undefined && (!opts.snapshot || walker.arriveAt <= now)) {
-      let body = characters.draw(pose.body, walker, walker.arriveAt <= now, rest?.hasEvents === true)
+      let body = characters.draw(pose.body, walker, walker.arriveAt <= now, rest?.hasEvents === true, now)
       if (rest === undefined && now < walker.arriveAt + 520) body = body.replace(/<use href="#(?:cs\d+)?(?:kB|kF|kS)"[^>]*\/>/g, tag => {
         const x = tag.match(/ x="([^"]+)"/)?.[1] ?? '0', y = tag.match(/ y="([^"]+)"/)?.[1] ?? '0'
         return `<g transform="translate(${x} ${y})">${settleSprite(tag.replace(/ [xy]="[^"]+"/g, ''), walker, now)}</g>`
@@ -643,8 +644,8 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
     // The top stays in view and a wide window crops the floor: the board is up there.
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ${-TITLE_BAR} ${W} ${H + TITLE_BAR}" preserveAspectRatio="xMidYMin meet" shape-rendering="auto">`,
     // Long loops keep their phase across redraws instead of starting over.
-    `<style>${CSS}${MOTION}${nightCss(opts.dark === true, opts.daySeconds)}.cd{animation-delay:-${now % 96_000}ms}${opts.characters === undefined ? '' : `.fa,.fb{animation-delay:-${now % 440}ms}`}${css}${rests.css()}${social.css()}${[...snackPrograms].map(snackCss).join('')}</style>`,
-    DEFS.replace('</defs>', `${walkDefs}</defs>`),
+    `<style>${CSS}${MOTION}${nightCss(opts.dark === true, opts.daySeconds)}.cd{animation-delay:-${now % 96_000}ms}${opts.characters === undefined ? '' : OVERRIDE_LIFE_CSS + `.fa,.fb{animation-delay:-${now % 440}ms}`}${css}${rests.css()}${social.css()}${[...snackPrograms].map(snackCss).join('')}</style>`,
+    DEFS.replace('</defs>', `${walkDefs}${opts.characters === undefined ? '' : OVERRIDE_LIFE_DEFS}</defs>`),
     ROOM,
     back,
     paper(scene, janitor, now, false),

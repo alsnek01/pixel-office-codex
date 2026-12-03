@@ -6,6 +6,7 @@ import { ORIGINAL_COLUMNS } from './sheet-reference'
 import { paintSamples } from './character-palette'
 import type { Sample } from './character-palette'
 import { rgbaRuns } from './rgba-runs'
+import { livingPose } from './override-life'
 
 type Column = { status: 'empty' | 'original' } | { status: 'custom'; happyRows?: ReadonlySet<number>; pose: (quality: number, row: number) => string }
 export type CharacterSheet = {
@@ -218,12 +219,12 @@ export async function loadCharacterSheet($: EngineInterface, directory: string):
 
 /** A frame-local reference set; all expensive decoding and conversion is cached. */
 export const characterFrame = (sheet: CharacterSheet | undefined): {
-  draw: (body: string, walker: OfficeWalker, settled?: boolean, expressions?: boolean) => string
+  draw: (body: string, walker: OfficeWalker, settled?: boolean, expressions?: boolean, now?: number) => string
   defs: (available: number, quality?: number, keepPriority?: boolean) => string
 } => {
   const used = new Map<string, { col: number; row: number; settled: boolean; main: boolean }>()
   return {
-    draw: (body, walker, settled = false, expressions = false) => {
+    draw: (body, walker, settled = false, expressions = false, now) => {
       if (sheet === undefined || walker.appearance === undefined) return body
       const col = sheet.keys.indexOf(walker.appearance)
       if (sheet.columns[col]?.status !== 'custom') return body
@@ -241,6 +242,8 @@ export const characterFrame = (sheet: CharacterSheet | undefined): {
         used.set(happy, { col, row, settled, main: walker.kind === 'main' })
         return `<g class="expression-base">${tag}</g><g class="expression-happy">${tag.replace(`href="#${id}"`, `href="#${happy}"`)}</g>`
       })
+      if (settled && now !== undefined) drawn = drawn.replace(/<use\b[^>]*href="#cs\d+(fS|bS|sS|kB|kF|kS|rd)(?:Happy)?"[^>]*\/>/g,
+        (tag, pose: typeof POSES[number]) => livingPose(tag, pose, walker, now))
       // The book belongs to the editable cell; chairs, mugs and cart remain props.
       return hasBook ? drawn.replace(/<use href="#book"[^>]*\/>/g, '') : drawn
     },
