@@ -2,6 +2,10 @@ import type { OfficeWalker } from '../../types'
 import type { RestMotion } from './cast-config'
 import { POSE_MS } from './motion'
 import { hashOf } from './pixel'
+import { expressionFrames, expressionStyle, restEvents } from './expressions'
+import type { EventWindow } from './expressions'
+import { emoteFrames, emoteStyle, emotes } from './game-feel'
+import type { EmoteEvent } from './game-feel'
 
 export type RestPose = 'kF' | 'kS'
 const BOTH: readonly RestPose[] = ['kF', 'kS']
@@ -36,12 +40,9 @@ const camera = '<rect x="8.5" y="13.5" width="6.2" height="4.1" rx=".6" fill="#4
   '<rect x="9.5" y="12.7" width="1.8" height="1" rx=".25" fill="#8f9690"/>' +
   '<circle cx="11.7" cy="15.5" r="1.36" fill="#8ba59f"/><circle cx="11.7" cy="15.5" r=".8" fill="#304552"/>' +
   '<circle cx="11.4" cy="15.2" r=".28" fill="#e6ece5"/>'
-const note = line('M15.5 8V4l2.9-.6V7m-2.9-1 2.9-.6', '#e6c2dc') +
-  path('M15.5 7q-2-1-2 1t2 0m2.9-2q-2-1-2 1t2 0', '#e6c2dc')
 const flash = (x: number, y: number): string => during('flash',
   `<g transform="translate(${x} ${y})">${path('M0-2.7 .6-.6 2.7 0 .6.6 0 2.7-.6.6-2.7 0-.6-.6Z','#fff1cd')}${path('M3-2.8l.3.8.8.3-.8.3-.3.8-.3-.8-.8-.3.8-.3Z','#ffcf92')}</g>`)
 const alert = line('M14.8 7v2.4m0 1.35v.2', '#e7c883', .75)
-const heart = path('M14 8q-1.7-2.5-3-1.1T14 11q4-2.8 2.5-4.1T14 8', '#ef9eb3')
 const biscuit = path('M9.4 17.5q-.4-1.1 1-1.5l2.9-.6q1.25-.1 1.6 1.2l.2.75q.25 1.1-1.05 1.4l-3.15.55q-1.15.15-1.5-1Z', '#8b543f') +
   path('M9.7 17.3q-.18-.85.9-1.1l2.7-.55q1-.15 1.32.9l.2.65q.2.8-.8 1l-3 .55q-.9.1-1.1-.8Z', '#e5a66d') +
   line('M10.7 16.85h.4m1.7-.36h.3m-.9 1.27h.4m1-.44h.25', '#845137', .55)
@@ -50,10 +51,6 @@ const lastBite = path('M9.5 17q-.05-.7 .8-.9l1.8-.3q-.35.4 0 .75-.3.39.15.75-.1.
 const crumbs = during('crumbs', path('M12.1 11.3l.5.18-.16.52-.5-.18Zm2.4.35.5.1-.04.46-.5-.1Z', '#e5a66d'))
 const spark = line('M16 9v3m-1.5-1.5h3m2-4v2m-1-1h2', '#dec391')
 const steam = line('M11 13q-1-1 0-2t0-2m2 4q-1-1 0-2', '#c4c8b9')
-const message = path('M12 5h7q.9 0 .9 1v3q0 1-.9 1h-4l-2 2v-2h-1q-1 0-1-1V6q0-1 1-1', '#c4c9ba') +
-  line('M13 7.5h.1m2 0h.1m2 0h.1', '#56676a', .7)
-const sleep = during('bubble', '<circle cx="13.4" cy="11.3" r="1.4" fill="#c3ddec" fill-opacity=".55"/>' + line('M12.8 10.7h.25', '#e7f6ff', .44)) +
-  during('float', line('M14.8 7.6h2.7l-2.7 2.8h2.7m1.6-4.2H21l-1.9 2H21', '#bad6ef'))
 const sweat = path('M15 8q-2.8 2.5-.8 3.1 2 .1 .8-3.1', '#8eb0bb')
 const book = path('M4.1 15.9q1.9-.8 4.2.45 2.3-1.1 4.2-.45l.5 3.6q-2.4-.75-4.7.25-2.3-1-4.7-.25Z', '#92607d') +
   path('M4.45 15.4q2.05-.3 3.85.95 1.8-1.25 3.85-.95l.34 3.5q-2.42-.28-4.19.55-1.77-.83-4.19-.55Z', '#f7e6ca') +
@@ -61,9 +58,9 @@ const book = path('M4.1 15.9q1.9-.8 4.2.45 2.3-1.1 4.2-.45l.5 3.6q-2.4-.75-4.7.2
   during('page', path('M8.3 19.3v-2.95q1.1-1.65 2.95-1.35l.38 3.4q-1.8-.28-3.33.9Z', '#fff0d9'))
 
 const props: Readonly<Record<RestMotion, string>> = {
-  bounce: during('float', note),
+  bounce: '',
   phone: during('lift', phone) + during('float', alert),
-  selfie: during('selfie', use('phone', 11.8, 14)) + flash(13.8, 10.8) + during('float', heart),
+  selfie: during('selfie', use('phone', 11.8, 14)) + flash(13.8, 10.8),
   snack: during('bite', during('whole', biscuit) + during('bitten', lastBite)) + crumbs,
   makeup: during('lift', line('M11.9 15.8v3', '#b497ad', .8) +
     '<ellipse cx="11.9" cy="14.2" rx="1.95" ry="2.55" fill="#ac9ab4"/><ellipse cx="11.9" cy="14.1" rx="1.4" ry="1.95" fill="#b1c9c8"/>') + during('float', spark),
@@ -79,10 +76,10 @@ const props: Readonly<Record<RestMotion, string>> = {
   read: during('lift', book),
   review: during('tap', '<g transform="translate(0 2)">' + camera + '</g>'),
   sing: during('lift', line('M12.2 16.2l-1 3.1', '#8e9998', .9) +
-    '<ellipse cx="12.5" cy="15.5" rx="1.15" ry="1.35" fill="#b0b8aa"/>') + during('float', note),
-  doze: sleep,
-  chat: phone + during('float', message),
-  share: during('reach', biscuit) + during('float', heart),
+    '<ellipse cx="12.5" cy="15.5" rx="1.15" ry="1.35" fill="#b0b8aa"/>'),
+  doze: '',
+  chat: phone,
+  share: during('reach', biscuit),
 }
 
 // Props are SVG definitions, so crowded frames share geometry; unused motions are trimmed.
@@ -134,11 +131,12 @@ const BODY: Readonly<Record<RestMotion, readonly Stop[]>> = {
 export type RestGesture = {
   draw: (sprite: string) => string
   props: (side: boolean) => string
+  hasEvents?: boolean
 }
 
 /** Shared schedules, with a stable personal pace and an empty-handed gap after every activity. */
 export const restFrame = () => {
-  const programs = new Map<string, { name: string; css: string; span: number }>()
+  const programs = new Map<string, { name: string; css: string; span: number; events: EmoteEvent[]; happy: boolean }>()
   return {
     gesture: (walker: OfficeWalker, now: number, requested: readonly RestMotion[], pose: RestPose = 'kF'): RestGesture | undefined => {
       const list = motionsForPose(requested, pose)
@@ -149,8 +147,15 @@ export const restFrame = () => {
         const name = 'restProgram' + programs.size
         const span = list.reduce((sum, motion) => sum + REST_ACTIVITY_MS[motion] + REST_PAUSE_MS, 0)
         let body = '', css = '', start = 0
+        const happy: EventWindow[] = [], events: EmoteEvent[] = []
         list.forEach((motion, i) => {
           const active = REST_ACTIVITY_MS[motion]
+          const windows = restEvents(motion, start, active)
+          happy.push(...windows)
+          if (motion === 'snack' || motion === 'sip' || motion === 'share') events.push(...windows.map(([at]) => ({ kind: 'heart' as const, at })))
+          if (motion === 'chat') events.push(...windows.map(([at]) => ({ kind: 'chat' as const, at })))
+          if (motion === 'sing') events.push({ kind: 'note', at: start + active * .25 })
+          if (motion === 'doze') events.push({ kind: 'sleep', at: start + active * .58, duration: 1800 })
           const pct = (n: number): string => Number(((start + active * n / 100) / span * 100).toFixed(4)) + '%'
           body += pct(0) + '{transform:none}' + BODY[motion].map(([n, transform]) => pct(n / 52 * 100) + '{transform:' + transform + '}').join('') + pct(100) + '{transform:none}'
           if (props[motion] !== '') {
@@ -170,18 +175,23 @@ export const restFrame = () => {
           start += active + REST_PAUSE_MS
         })
         css += '@keyframes ' + name + '{' + body + '100%{transform:none}}'
-        program = { name, css, span }
+        css += expressionFrames(name, span, happy) + emoteFrames(name, span, events)
+        program = { name, css, span, events, happy: happy.length > 0 }
         programs.set(key, program)
       }
       const pace = restTiming(list[0]!, walker.id).active / REST_ACTIVITY_MS[list[0]!]
       const duration = Math.round(program.span * pace)
       const elapsed = now - walker.arriveAt - POSE_MS - 3000 - hashOf(walker.id + walker.arriveAt) % 5001
       const delay = elapsed < 0 ? -elapsed : -(elapsed % duration)
-      const clock = duration + 'ms ease-in-out ' + delay + 'ms infinite both'
+      const clock = duration + 'ms ease-in-out var(--rest-delay) infinite both'
       const { name } = program
+      const eventClock = duration + 'ms var(--rest-delay) infinite both'
+      const eventStyle = expressionStyle(name, eventClock) + ';' + emoteStyle(name, eventClock, program.events)
       return {
-        draw: sprite => '<g class="custom-rest" style="animation:' + name + ' ' + clock + '">' + sprite + '</g>',
-        props: side => '<g class="custom-rest" style="animation:' + name + ' ' + clock + ';--rest-clock:' + clock + '">' +
+        hasEvents: program.happy,
+        draw: sprite => '<g class="custom-rest" style="--rest-delay:' + delay + 'ms;animation:' + name + ' ' + clock + ';' + eventStyle + '">' + sprite + emotes(program.events, pose === 'kS') +
+          (list.includes('snack') || list.includes('sip') ? '<g class="snack-happy" transform="scale(.1)"><use href="#snackSparkle"/></g>' : '') + '</g>',
+        props: side => '<g class="custom-rest" style="--rest-delay:' + delay + 'ms;animation:' + name + ' ' + clock + ';--rest-clock:' + clock + '">' +
           list.map((motion, i) => props[motion] === '' ? '' : '<g class="rest-slot ' + name + 's' + i + '" data-rest-motion="' + motion + '">' + use('rest-' + motion, side ? 4 : 0) + '</g>').join('') + '</g>',
       }
     },

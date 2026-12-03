@@ -6,7 +6,7 @@ import type { On, ProcessRunResult, ToolCallInput, ToolCallResult } from 'claude
 import type { OfficeIntent, OfficeScene, OfficeWorker } from '../types'
 import { desiredAct, emptyIntent, ensureMain, spawned, toolStarted, turnStarted } from './office/world'
 import { TEST_CHARACTER_PNG } from './office/test-sheet'
-import { renderOffice } from './office/scene'
+import { nextCharacterFrameAt, renderOffice } from './office/scene'
 
 const INTENT = { plugin: 'pixel-office-codex', key: 'intent' } as const
 
@@ -119,6 +119,24 @@ const staleIntent = () => {
   }
   return intent
 }
+
+for (const surface of ['desktop', 'mobile'] as const) test(`real ${surface} backdrop refreshes an override at its next motion boundary`, async ($, on) => {
+  const h = setup(on)
+  h.folder('characters')
+  await sessionStart($)
+  await h.clock.settle()
+  await start($)
+  await $.tool.call({ tool: 'Read', file_path: 'sample.ts' })
+  await h.clock.settle()
+  const ui = await $.ui.mount({ plugin: 'pixel-office-codex', surface, component: 'Backdrop', props: { scene: 'office', plugin: 'pixel-office-codex', glass: false } })
+  const before = JSON.stringify(await ui.drawn())
+  expect(before.includes('data-character-quality')).toBe(true)
+  const now = h.clock.now(), boundary = nextCharacterFrameAt(h.scene(), now)
+  expect(boundary !== undefined).toBe(true)
+  await h.clock.advance(Math.ceil((boundary ?? now) - now) + 1)
+  expect(JSON.stringify(await ui.drawn()) !== before).toBe(true)
+  await ui.unmount()
+})
 
 for (const folder of ['missing', 'empty', 'unreadable'] as const) {
   test(`override ${folder} folder starts with normal bunnies and valid SVG references`, async ($, on) => {

@@ -48,7 +48,8 @@ export const compactSvg = (svg: string, casts: ReadonlySet<string>): string => {
     if (key !== '') paints.set(key, (paints.get(key) ?? 0) + 1)
   }
   const paintClasses = new Map<string, string>()
-  for (const [key, count] of paints) if ((key.length - 9) * (count - 1) > 50) paintClasses.set(key, `q${paintClasses.size}`)
+  const firstPaint = Math.max(-1, ...[...svg.matchAll(/\.q(\d+)\{/g)].map(m => Number(m[1]))) + 1
+  for (const [key, count] of paints) if ((key.length - 9) * (count - 1) > 50) paintClasses.set(key, `q${firstPaint + paintClasses.size}`)
   svg = svg.replace(/<(?:g|path|rect|ellipse|circle)\b[^>]*>/g, tag => {
     const cls = paintClasses.get(paintOf(tag))
     return cls === undefined ? tag : tag.replace(paint, '').replace(/\s*\/?>$/, ending => ` class="${cls}"${ending}`)
@@ -65,7 +66,8 @@ export const compactSvg = (svg: string, casts: ReadonlySet<string>): string => {
   const counts = new Map<string, number>()
   for (const m of svg.matchAll(/ style="([^"]+)"/g)) counts.set(m[1] ?? '', (counts.get(m[1] ?? '') ?? 0) + 1)
   const shared = new Map<string, string>()
-  for (const [style, count] of counts) if (count > 1 && (count - 1) * style.length > 40) shared.set(style, `z${shared.size}`)
+  const firstStyle = Math.max(-1, ...[...svg.matchAll(/\.z(\d+)\{/g)].map(m => Number(m[1]))) + 1
+  for (const [style, count] of counts) if (count > 1 && (count - 1) * style.length > 40) shared.set(style, `z${firstStyle + shared.size}`)
   svg = svg.replace(/<[A-Za-z][^>]*>/g, tag => {
     const style = tag.match(/ style="([^"]+)"/), cls = shared.get(style?.[1] ?? '')
     if (style === null || cls === undefined) return tag

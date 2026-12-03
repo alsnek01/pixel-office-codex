@@ -8,6 +8,8 @@ import { SNACK_DEFS, SNACK_CSS } from './snack'
 import { Painter, seeded, text } from './pixel'
 import { REST_DEFS } from './rest-motion'
 import type { RestGesture } from './rest-motion'
+import { EMOTE_DEFS, FEEL_CSS } from './game-feel'
+import { EXPRESSION_CSS } from './expressions'
 
 export const CSS = [
   '.ol{fill:#302b2a}.hr{fill:var(--h)}.sk{fill:var(--s)}.tp{fill:var(--t)}.pn{fill:var(--p)}',
@@ -41,7 +43,7 @@ export const nightCss = (force: boolean, daySeconds?: number): string => {
 }
 
 /** Keyframes every draw shares. Timing is slow on purpose: nothing flashes. */
-export const MOTION = [SNACK_CSS,
+export const MOTION = [SNACK_CSS, FEEL_CSS, EXPRESSION_CSS,
   '@keyframes wa{0%{opacity:1}50%{opacity:0}}@keyframes wb{0%{opacity:0}50%{opacity:1}}',
   '.fa{animation:wa .44s steps(1,end) infinite}.fb{animation:wb .44s steps(1,end) infinite}',
   '@keyframes bob{0%{transform:translate(0,0)}50%{transform:translate(0,.45px)}}',
@@ -178,7 +180,7 @@ const deskShape = (left: number, top: number, cx: number): string =>
   rect(cx - 5.5, top + 5, 11, 2.8, '#5e686b', .5) + line('M' + (cx - 4.5) + ' ' + (top + 6) + 'h9', '#90968e', .4) +
   ellipse(cx + 8.5, top + 6.4, 1.1, 1.5, '#757e7b')
 const deskAt = (left: number, top: number, decor: string): string => use('officeDesk', left, top) + deskDecor(left, top, decor)
-const atSeat = (seat: TableSeat, svg: string): string => '<g transform="translate(' + seat.x + ' ' + seat.y + ') scale(' + (seat.side === 'left' ? 1 : -1) + ' 1)">' + svg + '</g>'
+const atSeat = (seat: TableSeat, svg: string): string => '<g style="--emote-flip:' + (seat.side === 'left' ? 1 : -1) + '" transform="translate(' + seat.x + ' ' + seat.y + ') scale(' + (seat.side === 'left' ? 1 : -1) + ' 1)">' + svg + '</g>'
 // The approach ends just in front of the legs, at the bunny's feet.
 const CAFE_CHAIR = line('M-6-6v5M4-6v5', '#171f24', .8) + rect(-6, -8, 11, 5.2, '#555a50', 1.7) +
   rect(-7, -14, 2.6, 10.5, '#697064', 1.2) + line('M-6.3-13v7', '#8a8978', .3)
@@ -346,7 +348,7 @@ export const screenGlow = (i: number): string => {
 // Reuse identical furniture and door geometry without changing any placement.
 const CODEX_NOTE = path('M-6-2.7H6V0l-1 .7H-6Z', '#b5c9a5') +
   rect(-2.3, -3.05, 4.6, .72, '#e0d5ae', .14, ' opacity=".72"') + text('codex-note-ink', 'CODEX', -4.75, -2.4, .5)
-export const DEFS = '<defs>' + SPRITES + GRADIENTS + PATTERNS + CLIPS + CLUTTER_DEFS + CAFE_DEFS + SKY_DEFS + SNACK_DEFS + REST_DEFS +
+export const DEFS = '<defs>' + SPRITES + GRADIENTS + PATTERNS + CLIPS + CLUTTER_DEFS + CAFE_DEFS + SKY_DEFS + SNACK_DEFS + REST_DEFS + EMOTE_DEFS +
   def('codex-desk-note', CODEX_NOTE) +
   def('officeDesk', deskShape(0, 0, 16)) + def('officePlant', plantShape(0, 0)) + def('officeDoorOpen', DOOR_OPEN) + def('cafeChair', CAFE_CHAIR) + '</defs>'
 

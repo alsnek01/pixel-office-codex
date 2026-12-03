@@ -34,10 +34,13 @@ import { text, textWidth } from './pixel'
 import { destOf, placeOf } from './world'
 import { motionOf, POSE_MS, poseOffset } from './motion'
 import type { MovingWalker } from './motion'
-import { snackStyle } from './snack'
+import { snackCss, snackGesture, snackPersonality } from './snack'
 import { DEFAULT_REST, restFrame } from './rest-motion'
 import type { RestGesture } from './rest-motion'
 import { compactSvg } from './svg'
+import { splitSvgLayers, SVG_LAYER_LIMIT } from './svg-layers'
+import { departureFeel, settleSprite } from './game-feel'
+import { socialFrame } from './social'
 
 const DESK_ACTS: ReadonlySet<OfficeAct> = new Set<OfficeAct>(['type', 'think', 'ask', 'rest'])
 
@@ -148,7 +151,12 @@ const JANITOR: Readonly<Record<Dir, string>> = {
 const WALK_DEFS = DIRS.map(dir => `<g id="walk-${dir}">${PERSON[dir]}</g>`).join('')
 
 /** A walk as CSS keyframes: one move, and which way the walker faces when. */
-const walking = (walker: OfficeWalker, name: string, now: number, shared: boolean): { css: string; svg: string; defs: string } => {
+const walking = (walker: OfficeWalker, name: string, now: number, shared: boolean, snapshot = false): { css: string; svg: string; defs: string; select?: (start: number, end: number) => string } => {
+  const previousAct = (walker as MovingWalker).previousPose?.act
+  const wasResting = previousAct === 'idle' || previousAct === 'rest'
+  const isResting = walker.act === 'idle' || walker.act === 'rest' || walker.act === 'leave'
+  const completed = previousAct !== undefined && !wasResting && isResting && walker.kind !== 'janitor' && now < walker.departAt + 380
+  const called = wasResting && !isResting && walker.kind !== 'janitor'
   const track = motionOf(walker)
   const points = track.map(one => one.point)
   const segments = segmentsOf(points)
@@ -163,6 +171,7 @@ const walking = (walker: OfficeWalker, name: string, now: number, shared: boolea
   const timing = `${ms(span)} steps(1,end) ${ms(walker.departAt - now)} both`
   const facing: Record<Dir, string> = { d: '', u: '', r: '', l: '' }
   const used = new Set<Dir>()
+  const windows: { dir: Dir; start: number; end: number }[] = []
   let move = ''
   let lastDir: Dir = segments[segments.length - 1]?.dir ?? 'd'
   let previousDir: Dir | undefined
@@ -180,15 +189,21 @@ const walking = (walker: OfficeWalker, name: string, now: number, shared: boolea
       previousDir = lastDir
     }
     used.add(lastDir)
+    windows.push({ dir: lastDir, start: one.at, end: next.at })
   }
   const look = walker.kind === 'janitor' ? JANITOR : PERSON
   let css = `@keyframes ${name}{${move}100%{transform:translate(0px,0px)}}`
   let body = ''
+  const facings = new Map<Dir, string>()
 
   for (const dir of DIRS) {
     if (used.has(dir)) {
+      if (snapshot && !windows.some(w => w.dir === dir && w.start <= now && w.end > now)) continue
       css += `@keyframes ${name}${dir}{${facing[dir]}100%{opacity:0}}`
-      body += `<g opacity="0" style="animation:${name}${dir} ${timing}">${shared && walker.kind !== 'janitor' ? use(`walk-${dir}`, 0, 0) : look[dir]}</g>`
+      const sprite = departureFeel(snapshot || !shared || walker.kind === 'janitor' ? look[dir] : use(`walk-${dir}`, 0, 0), walker, now, completed, called)
+      const faceMarkup = snapshot ? sprite : `<g opacity="0" style="animation:${name}${dir} ${timing}">${sprite}</g>`
+      facings.set(dir, faceMarkup)
+      body += faceMarkup
     }
   }
   // Depth slices share one body. Copying every facing/pose into each slice
@@ -213,7 +228,22 @@ const walking = (walker: OfficeWalker, name: string, now: number, shared: boolea
   const fade = born === undefined ? '' : ` class="${name}born"`
   if (born !== undefined) css += `.${name}born{animation:fi 400ms ease-out ${ms(born - now)} both}`
 
-  defs += `<g id="${name}track"><g transform="translate(${dest[0]} ${dest[1]})"${fade}><g class="${name}move">${body}</g></g></g>`
+  const trackSvg = `<g id="${name}track"><g transform="translate(${dest[0]} ${dest[1]})"${fade}><g class="${name}move">${body}</g></g></g>`
+  defs += trackSvg
+  if (!shared) {
+    // A depth slice needs only the facings visible during that interval. Keeping
+    // all future directions in every slice replicated whole PNG poses per layer.
+    const first = [...facings.keys()][0]
+    for (const [dir, facing] of facings) {
+      let one = trackSvg.replace(`id="${name}track"`, `id="${name}track${dir}"`).replace(`href="#${name}body"`, `href="#${name}body${dir}"`)
+      if (dir !== first) one = one.replace(new RegExp(`<g class="${name}old">[\\s\\S]*?</g>`), '')
+      defs += `<g id="${name}body${dir}">${facing}</g>${one}`
+    }
+    const select = (start: number, end: number): string => [...facings.keys()]
+      .filter(dir => windows.some(w => w.dir === dir && w.start < end && w.end > start) || dir === first && previous !== undefined && start < walker.departAt + POSE_MS)
+      .map(dir => use(`${name}track${dir}`, 0, 0)).join('')
+    return { css, defs, svg: select(now, Infinity), select }
+  }
   return {
     css,
     defs,
@@ -229,7 +259,7 @@ type Layered = { y: number; svg: string; order?: number }
  * once at the walk's start, a chair below the start stayed over the walker
  * after it went past, until the next redraw.
  */
-const byDepth = (walker: OfficeWalker, svg: string, depths: readonly number[], now: number): Layered[] => {
+const byDepth = (walker: OfficeWalker, svg: string, depths: readonly number[], now: number, select?: (start: number, end: number) => string, snapshot = false): Layered[] => {
   const track = motionOf(walker)
   const points = track.map(one => one.point)
   const total = lengthOf(points)
@@ -302,13 +332,15 @@ const byDepth = (walker: OfficeWalker, svg: string, depths: readonly number[], n
     const start = timeAt(from)
     const end = timeAt(to)
     const isLast = i === cuts.length - 1
+    if (snapshot && start > now) continue
 
     if (!isLast && end <= now) {
       continue
     }
     // The last piece ends with the walk itself, which hides at arrival.
-    const until = isLast ? svg : showUntil(end, now, svg)
-    pieces.push({ y: yAt((from + to) / 2), svg: showFrom(start, now, until) })
+    const selected = select?.(Math.max(start, now), isLast ? walker.arriveAt + POSE_MS : end) ?? svg
+    const until = isLast || snapshot ? selected : showUntil(end, now, selected)
+    pieces.push({ y: yAt((from + to) / 2), svg: snapshot ? until : showFrom(start, now, until) })
   }
 
   return pieces
@@ -472,19 +504,24 @@ const isAt = (walker: OfficeWalker, spots: readonly string[], act: OfficeAct): b
   walker.act === act && spots.includes(destOf(walker))
 
 /** The whole backdrop for this scene at `now`; `dark` draws the night whatever the mode. */
-export const renderOffice = (scene: OfficeScene, now: number, opts: {
+type OfficeRenderOptions = {
   dark?: boolean
   daySeconds?: number
   characters?: CharacterSheet
   castConfig?: CastConfig
   activeCodex?: ReadonlySet<string>
-} = {}): string => {
+  /** Event-refreshed override frames omit invisible future poses/depth slices. */
+  snapshot?: boolean
+}
+const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderOptions = {}, quality?: number, keepPriority = true): string => {
   const characters = characterFrame(opts.characters)
   const rests = restFrame()
+  const social = socialFrame(scene.walkers, now)
+  const snackPrograms = new Set<ReturnType<typeof snackPersonality>>()
   const people = scene.walkers.filter(walker => walker.kind !== 'janitor')
   const janitor = scene.walkers.find(walker => walker.kind === 'janitor')
   const layer: Layered[] = []
-  const walks: { walker: OfficeWalker; svg: string }[] = []
+  const walks: { walker: OfficeWalker; svg: string; select?: (start: number, end: number) => string }[] = []
   let css = ''
   // Custom sheets still receive inline poses for characterFrame to replace.
   let walkDefs = opts.characters === undefined ? WALK_DEFS : ''
@@ -494,7 +531,7 @@ export const renderOffice = (scene: OfficeScene, now: number, opts: {
   let glow = ''
 
   scene.walkers.forEach((walker, i) => {
-    const walk = walking(walker, `k${i}`, now, opts.characters === undefined)
+    const walk = walking(walker, `k${i}`, now, opts.characters === undefined, opts.snapshot)
     const resting = walker.act === 'idle' || walker.act === 'rest'
     const cast = walker.appearance
     const gesture = resting && cast !== undefined && opts.characters?.roster.includes(cast)
@@ -502,19 +539,26 @@ export const renderOffice = (scene: OfficeScene, now: number, opts: {
     const spot = destOf(walker)
     const seatPose = TABLE_SEATS[spot] !== undefined ? 'kS'
       : SOFA_SEATS[spot] !== undefined || deskOfSpot(spot) !== undefined ? 'kF' : undefined
-    const rest = gesture && seatPose !== undefined ? rests.gesture(walker, now, opts.castConfig?.motions.get(cast) ?? DEFAULT_REST, seatPose) : undefined
-    const pose = poseOf(walker, snacking, rest)
+    const solo = gesture && seatPose !== undefined ? rests.gesture(walker, now, opts.castConfig?.motions.get(cast) ?? DEFAULT_REST, seatPose)
+      : snacking ? snackGesture(walker.id, now, seatPose) : undefined
+    if (snacking) snackPrograms.add(snackPersonality(walker.id))
+    const rest = resting ? social.wrap(walker, solo) : undefined
+    const settledRest = rest === undefined ? undefined : { ...rest, draw: (sprite: string) => settleSprite(rest.draw(sprite), walker, now), props: (side: boolean) => settleSprite(rest.props(side), walker, now) }
+    const pose = poseOf(walker, false, settledRest)
     const style = ` data-walker="${walker.id.replace(/[&"<>]/g, '')}" class="person${i}"`
     css += walk.css
     css += `.person${i}{${bunnyStyle(walker)}}`
-    walkDefs += characters.draw(walk.defs, walker)
+    walkDefs += characters.draw(walk.defs, walker, false, walk.defs.includes('standEventHappy'))
 
     if (walk.svg !== '') {
-      walks.push({ walker, svg: `<g${style}>${characters.draw(walk.svg, walker)}</g>` })
+      walks.push({ walker, svg: `<g${style}>${characters.draw(walk.svg, walker)}</g>`, select: walk.select === undefined ? undefined : (start, end) => `<g${style}>${characters.draw(walk.select?.(start, end) ?? '', walker)}</g>` })
     }
-    if (pose !== undefined) {
-      let body = characters.draw(pose.body, walker, walker.arriveAt <= now)
-      if (snacking) body = `<g class="resting" style="${snackStyle(walker.id, now)}">${body}</g>`
+    if (pose !== undefined && (!opts.snapshot || walker.arriveAt <= now)) {
+      let body = characters.draw(pose.body, walker, walker.arriveAt <= now, rest?.hasEvents === true)
+      if (rest === undefined && now < walker.arriveAt + 520) body = body.replace(/<use href="#(?:cs\d+)?(?:kB|kF|kS)"[^>]*\/>/g, tag => {
+        const x = tag.match(/ x="([^"]+)"/)?.[1] ?? '0', y = tag.match(/ y="([^"]+)"/)?.[1] ?? '0'
+        return `<g transform="translate(${x} ${y})">${settleSprite(tag.replace(/ [xy]="[^"]+"/g, ''), walker, now)}</g>`
+      })
       const hasWalk = lengthOf(pointsOf(walker.from, walker.route)) > 0
       if (hasWalk && now < walker.arriveAt + POSE_MS) {
         body = `<g style="animation:fi ${POSE_MS}ms linear ${ms(walker.arriveAt - now)} both">${body}</g>`
@@ -524,10 +568,10 @@ export const renderOffice = (scene: OfficeScene, now: number, opts: {
       }
       layer.push({ y: pose.y, svg: `<g${style}>${body}</g>` })
       if (pose.snack !== undefined && pose.snack !== '') {
-        let bite = snacking ? `<g style="${snackStyle(walker.id, now)}">${pose.snack}</g>` : pose.snack
+        let bite = pose.snack
         if (hasWalk && now < walker.arriveAt + POSE_MS) bite = `<g style="animation:fi ${POSE_MS}ms linear ${ms(walker.arriveAt - now)} both">${bite}</g>`
         if (walker.bornAt !== undefined && now < walker.bornAt + 400) bite = `<g style="animation:fi 400ms ease-out ${ms(walker.bornAt - now)} both">${bite}</g>`
-        over += `<g${style}>${bite}</g>`
+        layer.push({ y: pose.y, svg: `<g${style}>${bite}</g>` })
       }
       front += showFrom(walker.arriveAt, now, pose.front)
       over += showFrom(walker.arriveAt, now, pose.over)
@@ -586,7 +630,7 @@ export const renderOffice = (scene: OfficeScene, now: number, opts: {
   const depths = [...new Set(layer.map(one => one.y))]
 
   for (const one of walks) {
-    layer.push(...byDepth(one.walker, one.svg, depths, now))
+    layer.push(...byDepth(one.walker, one.svg, depths, now, one.select, opts.snapshot))
   }
   const bodies = layer
     .sort((a, b) => a.y - b.y || (a.order ?? 0) - (b.order ?? 0))
@@ -599,7 +643,7 @@ export const renderOffice = (scene: OfficeScene, now: number, opts: {
     // The top stays in view and a wide window crops the floor: the board is up there.
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ${-TITLE_BAR} ${W} ${H + TITLE_BAR}" preserveAspectRatio="xMidYMin meet" shape-rendering="auto">`,
     // Long loops keep their phase across redraws instead of starting over.
-    `<style>${CSS}${MOTION}${nightCss(opts.dark === true, opts.daySeconds)}.cd{animation-delay:-${now % 96_000}ms}${css}${rests.css()}</style>`,
+    `<style>${CSS}${MOTION}${nightCss(opts.dark === true, opts.daySeconds)}.cd{animation-delay:-${now % 96_000}ms}${opts.characters === undefined ? '' : `.fa,.fb{animation-delay:-${now % 440}ms}`}${css}${rests.css()}${social.css()}${[...snackPrograms].map(snackCss).join('')}</style>`,
     DEFS.replace('</defs>', `${walkDefs}</defs>`),
     ROOM,
     back,
@@ -616,11 +660,49 @@ export const renderOffice = (scene: OfficeScene, now: number, opts: {
   ].join(''), new Set(scene.walkers.map(walker => walker.kind === 'main' ? 'claude' : walker.kind === 'janitor' ? 'janitor' : walker.cast)))
   if (markup.length > 118_000) markup = shareFrameMotion(markup)
   try {
-    const defs = characters.defs(122_000 - markup.length)
+    const defs = characters.defs(quality === undefined ? 122_000 - markup.length : Number.MAX_SAFE_INTEGER, quality, keepPriority)
     return defs === '' ? markup : markup.replace('</defs>', `</defs>${defs}`)
   } catch {
     return renderOffice(scene, now, { dark: opts.dark, daySeconds: opts.daySeconds, activeCodex: opts.activeCodex })
   }
+}
+
+/** Single-document compatibility renderer; built-in bunnies retain this path. */
+export const renderOffice = (scene: OfficeScene, now: number, opts: OfficeRenderOptions = {}): string => renderOfficeMarkup(scene, now, opts)
+
+/** Full-window transparent layers, sharing one render clock and painter order. */
+export const renderOfficeLayers = (scene: OfficeScene, now: number, opts: OfficeRenderOptions = {}): string[] => {
+  const casts = new Set(scene.walkers.map(walker => walker.kind === 'main' ? 'claude' : walker.kind === 'janitor' ? 'janitor' : walker.cast))
+  if (opts.characters === undefined) {
+    const svg = renderOffice(scene, now, opts)
+    if (svg.length <= SVG_LAYER_LIMIT - 2048) return [svg]
+    const layers = splitSvgLayers(svg, casts)
+    if (layers !== undefined) return layers
+    throw new Error('Bunny frame exceeds the layered backdrop budget')
+  }
+  const svg = renderOfficeMarkup(scene, now, { ...opts, snapshot: true }, 0, true).replace('<svg ', '<svg width="100%" height="100%" data-character-quality="0" data-priority-quality="0" ')
+  const layers = splitSvgLayers(svg, casts)
+  if (layers !== undefined) return layers
+  throw new Error('Exact RGBA character frame exceeds the layered backdrop budget')
+}
+
+/** Redraw only at a direction, depth or pose boundary; CSS still moves the feet. */
+export const nextCharacterFrameAt = (scene: OfficeScene, now: number): number | undefined => {
+  const depths = [...DESKS.flatMap(d => [d.top, d.top + 27]), ...scene.walkers.map(w => poseOf(w)?.y).filter((y): y is number => y !== undefined)]
+  let next = Infinity
+  const consider = (at: number): void => { if (at > now + .001) next = Math.min(next, at) }
+  for (const walker of scene.walkers) {
+    if (walker.arriveAt + POSE_MS <= now) continue
+    const track = motionOf(walker)
+    consider(walker.departAt); consider(walker.departAt + POSE_MS); consider(walker.departAt + 380); consider(walker.arriveAt); consider(walker.arriveAt + POSE_MS)
+    for (let i = 1; i < track.length; i += 1) {
+      const a = track[i - 1], b = track[i]
+      if (a === undefined || b === undefined) continue
+      consider(b.at)
+      for (const depth of depths) if ((a.point[1] - depth) * (b.point[1] - depth) < 0) consider(a.at + (b.at - a.at) * (depth - a.point[1]) / (b.point[1] - a.point[1]))
+    }
+  }
+  return Number.isFinite(next) ? next : undefined
 }
 
 const ACTS: Readonly<Record<OfficeAct, string>> = {

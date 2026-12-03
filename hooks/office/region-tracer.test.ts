@@ -67,7 +67,7 @@ test('smooth pose size stays bounded and frame packing falls back within its all
   frame.draw('<use href="#kF"/><use href="#fA"/><use href="#bA"/>', walker)
   const defs = frame.defs(1500)
   expect(defs.length <= 1500).toBe(true)
-  expect(defs.includes('crispEdges')).toBe(true)
+  expect(defs.includes('geometricPrecision')).toBe(true)
 })
 
 test('frame namespaces local clips and shares identical cached poses', () => {

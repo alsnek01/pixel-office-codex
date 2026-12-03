@@ -1,13 +1,13 @@
 import type { EngineInterface } from 'claude-code'
 import type { OfficeWalker } from '../../types'
 import { decodePng } from './png'
-import { CHARACTER_ID, CHARACTER_SHEET_FILE, COLUMNS, POSES, SHEET } from './sheet-layout'
+import { CHARACTER_ID, CHARACTER_SHEET_FILE, COLUMNS, POSES, SHEET, HAPPY_ROWS, SHEET_MAX_ROWS } from './sheet-layout'
 import { ORIGINAL_COLUMNS } from './sheet-reference'
 import { paintSamples } from './character-palette'
 import type { Sample } from './character-palette'
-import { traceRegions } from './region-tracer'
+import { rgbaRuns } from './rgba-runs'
 
-type Column = { status: 'empty' | 'original' } | { status: 'custom'; pose: (quality: number, row: number) => string }
+type Column = { status: 'empty' | 'original' } | { status: 'custom'; happyRows?: ReadonlySet<number>; pose: (quality: number, row: number) => string }
 export type CharacterSheet = {
   columns: readonly Column[]
   keys: readonly string[]
@@ -31,23 +31,22 @@ const PIXEL_PROFILES = [
   { step: 24, colors: 3, levels: 2 },
   { step: 24, colors: 1, levels: 2 },
 ] as const
-// Reduce palette and contour precision before the last-resort pixel grid.
-const SMOOTH_PROFILES = [
-  { step: 1, colors: 24, tolerance: .65 },
-  { step: 1, colors: 16, tolerance: .8, speckArea: 20, speckContrast: 80 },
-  { step: 1, colors: 12, tolerance: 1, speckArea: 28, speckContrast: 90 },
-  { step: 1, colors: 8, tolerance: 1.2, speckArea: 32, speckContrast: 90 },
-  { step: 2, colors: 20, tolerance: .65, speckArea: 3 },
-  { step: 2, colors: 12, tolerance: .85, speckArea: 3 },
-  { step: 2, colors: 8, tolerance: 1, speckArea: 3 },
+// Preserve all samples first; reserve reduced colors for crowded motion.
+const RGBA_PROFILES = [
+  { step: 1, bits: 8, colors: 0 },
+  { step: 1, bits: 8, colors: 256 }, { step: 1, bits: 8, colors: 128 },
+  { step: 1, bits: 8, colors: 64 }, { step: 1, bits: 8, colors: 32 }, { step: 1, bits: 8, colors: 16 },
+  { step: 2, bits: 8, colors: 128 }, { step: 2, bits: 8, colors: 64 }, { step: 2, bits: 8, colors: 32 },
+  { step: 3, bits: 8, colors: 64 }, { step: 4, bits: 8, colors: 64 }, { step: 6, bits: 8, colors: 32 }, { step: 12, bits: 8, colors: 16 },
 ] as const
-const PROFILES = [...SMOOTH_PROFILES, ...PIXEL_PROFILES] as const
+const PROFILES = [...RGBA_PROFILES, ...PIXEL_PROFILES] as const
+export const CHARACTER_QUALITIES = PROFILES.length
 const DETAIL_PRIORITY = new Map(['kF', 'kS', 'rd', 'kB'].map((pose, i) => [POSES.findIndex(one => one === pose), i]))
 const POSE_USE = /href="#(fS|fA|fB|bS|bA|bB|sS|sA|kB|kF|kS|rd)"/g
 
-const columnPixels = (rgba: Uint8Array, column: number): Uint8Array => {
-  const out = new Uint8Array(SHEET.cellWidth * SHEET.height * 4)
-  for (let y = 0; y < SHEET.height; y += 1) {
+const columnPixels = (rgba: Uint8Array, column: number, height: number): Uint8Array => {
+  const out = new Uint8Array(SHEET.cellWidth * height * 4)
+  for (let y = 0; y < height; y += 1) {
     const at = (y * SHEET.width + column * SHEET.cellWidth) * 4
     out.set(rgba.subarray(at, at + SHEET.cellWidth * 4), y * SHEET.cellWidth * 4)
   }
@@ -111,24 +110,6 @@ const vectorPose = (pixels: Uint8Array, row: number, profile: Profile): string =
 
 const emptyColumn: Column = { status: 'empty' }
 
-const smoothPose = (pixels: Uint8Array, row: number, profile: typeof SMOOTH_PROFILES[number]): string => {
-  const { step } = profile, width = SHEET.cellWidth / step, height = SHEET.cellHeight / step
-  const cell = pixels.subarray(row * SHEET.cellWidth * SHEET.cellHeight * 4, (row + 1) * SHEET.cellWidth * SHEET.cellHeight * 4)
-  if (step === 1) return traceRegions(cell, width, height, profile)
-  const reduced = new Uint8Array(width * height * 4)
-  for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
-    let r = 0, g = 0, b = 0, alpha = 0
-    for (let dy = 0; dy < step; dy += 1) for (let dx = 0; dx < step; dx += 1) {
-      const at = ((y * step + dy) * SHEET.cellWidth + x * step + dx) * 4, a = cell[at + 3] ?? 0
-      r += (cell[at] ?? 0) * a; g += (cell[at + 1] ?? 0) * a; b += (cell[at + 2] ?? 0) * a; alpha += a
-    }
-    const at = (y * width + x) * 4
-    if (alpha > 0) { reduced[at] = Math.round(r / alpha); reduced[at + 1] = Math.round(g / alpha); reduced[at + 2] = Math.round(b / alpha) }
-    reduced[at + 3] = Math.round(alpha / (step * step))
-  }
-  return traceRegions(reduced, width, height, profile)
-}
-
 const readColumn = async (pixels: Uint8Array, originalHash?: string): Promise<Column> => {
   let visible = false
   for (let i = 3; i < pixels.length; i += 4) if (pixels[i] !== 0) { visible = true; break }
@@ -140,15 +121,24 @@ const readColumn = async (pixels: Uint8Array, originalHash?: string): Promise<Co
   }
   // New characters cost only a PNG decode at startup. Cache SVG poses on first use.
   const cache = new Map<number, string>()
+  const happyRows = new Set<number>()
+  const cellSize = SHEET.cellWidth * SHEET.cellHeight * 4
+  for (let row = POSES.length; row < SHEET_MAX_ROWS; row += 1) {
+    for (let i = row * cellSize + 3; i < Math.min(pixels.length, (row + 1) * cellSize); i += 4) {
+      if (pixels[i] !== 0) { happyRows.add(row); break }
+    }
+  }
   return {
     status: 'custom',
+    happyRows,
     pose: (quality, row) => {
-      const key = quality * POSES.length + row
+      const key = quality * SHEET_MAX_ROWS + row
       const cached = cache.get(key)
       if (cached !== undefined) return cached
       const profile = PROFILES[quality] ?? PROFILES[0]
-      const paths = 'tolerance' in profile
-        ? smoothPose(pixels, row, profile)
+      const cell = pixels.subarray(row * SHEET.cellWidth * SHEET.cellHeight * 4, (row + 1) * SHEET.cellWidth * SHEET.cellHeight * 4)
+      const paths = 'bits' in profile
+        ? rgbaRuns(cell, SHEET.cellWidth, SHEET.cellHeight, profile.bits, profile.step, profile.colors)
         : vectorPose(pixels, row, profile)
       cache.set(key, paths)
       return paths
@@ -162,9 +152,15 @@ const sheetOf = (columns: Column[], keys: string[]): CharacterSheet => {
 }
 
 /** PNG-only workflow: empty and unchanged atlas columns need no user sidecar. */
+export const readCharacterPng = (bytes: Uint8Array, width: number) => {
+  if (bytes.length < 24) throw new Error('Missing PNG dimensions')
+  const height = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(20)
+  if (height < SHEET.height || height > SHEET_MAX_ROWS * SHEET.cellHeight || height % SHEET.cellHeight !== 0) throw new Error('Expected 12 to 15 pose rows')
+  return decodePng(bytes, width, height)
+}
 export const readCharacterSheet = async (bytes: Uint8Array): Promise<CharacterSheet> => {
-  const { rgba } = decodePng(bytes, SHEET.width, SHEET.height)
-  const columns = await Promise.all(COLUMNS.map((_, col) => readColumn(columnPixels(rgba, col), ORIGINAL_COLUMNS[col])))
+  const { rgba, height } = readCharacterPng(bytes, SHEET.width)
+  const columns = await Promise.all(COLUMNS.map((_, col) => readColumn(columnPixels(rgba, col, height), ORIGINAL_COLUMNS[col])))
   return sheetOf(columns, [...COLUMNS])
 }
 
@@ -204,7 +200,7 @@ export async function loadCharacterSheet($: EngineInterface, directory: string):
     try {
       const bytes = await readPng($, `${directory}/${name}`)
       const original = COLUMNS.findIndex(column => column === key)
-      const strip = await readColumn(decodePng(bytes, SHEET.cellWidth, SHEET.height).rgba, ORIGINAL_COLUMNS[original])
+      const strip = await readColumn(readCharacterPng(bytes, SHEET.cellWidth).rgba, ORIGINAL_COLUMNS[original])
       if (strip.status !== 'custom') continue
       if (original < 0) {
         keys.push(key)
@@ -222,35 +218,43 @@ export async function loadCharacterSheet($: EngineInterface, directory: string):
 
 /** A frame-local reference set; all expensive decoding and conversion is cached. */
 export const characterFrame = (sheet: CharacterSheet | undefined): {
-  draw: (body: string, walker: OfficeWalker, settled?: boolean) => string
-  defs: (available: number) => string
+  draw: (body: string, walker: OfficeWalker, settled?: boolean, expressions?: boolean) => string
+  defs: (available: number, quality?: number, keepPriority?: boolean) => string
 } => {
-  const used = new Map<string, { col: number; row: number; settled: boolean }>()
+  const used = new Map<string, { col: number; row: number; settled: boolean; main: boolean }>()
   return {
-    draw: (body, walker, settled = false) => {
+    draw: (body, walker, settled = false, expressions = false) => {
       if (sheet === undefined || walker.appearance === undefined) return body
       const col = sheet.keys.indexOf(walker.appearance)
       if (sheet.columns[col]?.status !== 'custom') return body
       const hasBook = body.includes('href="#rd"')
-      const drawn = body.replace(POSE_USE, (_, pose: typeof POSES[number]) => {
+      let drawn = body.replace(POSE_USE, (_, pose: typeof POSES[number]) => {
         const id = `cs${col}${pose}`
-        used.set(id, { col, row: POSES.indexOf(pose), settled: settled || used.get(id)?.settled === true })
+        used.set(id, { col, row: POSES.indexOf(pose), settled: settled || used.get(id)?.settled === true, main: walker.kind === 'main' })
         return `href="#${id}"`
+      })
+      const column = sheet.columns[col]
+      if (expressions && column?.status === 'custom') drawn = drawn.replace(/<use\b[^>]*href="#(cs\d+(kF|kS|fS))"[^>]*\/>/g, (tag, id: string, pose: 'kF' | 'kS' | 'fS') => {
+        const row = HAPPY_ROWS[pose]
+        if (row === undefined || !column.happyRows?.has(row)) return tag
+        const happy = id + 'Happy'
+        used.set(happy, { col, row, settled, main: walker.kind === 'main' })
+        return `<g class="expression-base">${tag}</g><g class="expression-happy">${tag.replace(`href="#${id}"`, `href="#${happy}"`)}</g>`
       })
       // The book belongs to the editable cell; chairs, mugs and cart remain props.
       return hasBook ? drawn.replace(/<use href="#book"[^>]*\/>/g, '') : drawn
     },
-    defs: available => {
+    defs: (available, forcedQuality, keepPriority = true) => {
       if (sheet === undefined || used.size === 0) return ''
       const pack = (quality: number, settledQuality: number, upgrades: ReadonlyMap<string, number> = new Map()): string | undefined => {
         const shared = new Map<string, string>()
         let body = '<defs>'
-        for (const [id, { col, row, settled }] of used) {
-          const tier = upgrades.get(id) ?? (settled ? settledQuality : quality)
+        for (const [id, { col, row, settled, main }] of used) {
+          const tier = forcedQuality !== undefined && keepPriority && (settled || main) ? 0 : upgrades.get(id) ?? (settled ? settledQuality : quality)
           const step = PROFILES[tier]?.step ?? 1
           const column = sheet.columns[col]
           const paths = column?.status === 'custom' ? column.pose(tier, row) : ''
-          const smooth = tier < SMOOTH_PROFILES.length
+          const smooth = tier < RGBA_PROFILES.length
           const key = smooth + ':' + step + ':' + paths
           const existing = shared.get(key)
           if (existing !== undefined) {
@@ -260,9 +264,21 @@ export const characterFrame = (sheet: CharacterSheet | undefined): {
             const namespaced = smooth ? paths.replaceAll('tracedSilhouette', `${id}sil`).replaceAll('tracedClip', `${id}clip`) : paths
             body += `<g id="${id}" transform="translate(${SHEET.left} ${SHEET.top}) scale(${step / SHEET.scale})" shape-rendering="${smooth ? 'geometricPrecision' : 'crispEdges'}">${namespaced}</g>`
           }
-          if (body.length + '</defs>'.length > available) return undefined
         }
-        return body + '</defs>'
+        // Exact repeated color regions (especially walking heads) share geometry.
+        const paths = new Map<string, number>()
+        const pattern = /<path fill="#[a-f\d]+" d="[^"]+"\/>/g
+        for (const match of body.matchAll(pattern)) paths.set(match[0], (paths.get(match[0]) ?? 0) + 1)
+        const aliases = new Map<string, string>()
+        for (const [path, count] of paths) if (count > 1 && path.length > 70) aliases.set(path, `rgbaShared${aliases.size}`)
+        body = body.replace(pattern, path => aliases.has(path) ? `<use href="#${aliases.get(path)}"/>` : path)
+        body = body.replace('<defs>', '<defs>' + [...aliases].map(([path, id]) => path.replace('<path ', `<path id="${id}" `)).join('')) + '</defs>'
+        return body.length <= available ? body : undefined
+      }
+      if (forcedQuality !== undefined) {
+        const exact = pack(forcedQuality, forcedQuality)
+        if (exact !== undefined) return exact
+        throw new Error('Character quality exceeds the layer budget')
       }
       const hasSettled = [...used.values()].some(one => one.settled)
       for (let quality = 0; quality < PROFILES.length; quality += 1) {
