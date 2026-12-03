@@ -28,7 +28,7 @@ export const socialFrame = (walkers: readonly OfficeWalker[], now: number) => {
     const delay = `--social-delay:${-(elapsed % span)}ms;`
     const clock = `${span}ms var(--social-delay) infinite`
     css += opacityFrames(name + 'Solo', span, [[start, end]], true) + opacityFrames(name + 'Together', span, [[start, end]])
-    css += `@keyframes ${name}Lean{0%,${p(start)},${p(end)},100%{transform:none}${p(start + 500)},${p(end - 500)}{transform:rotate(var(--social-lean))}}`
+    css += `@keyframes ${name}Lean{0%,${p(start)},${p(end)},100%{transform:none}${p(start + 500)},${p(end - 500)}{transform:translateX(var(--social-lean))}}`
     for (const [i, walker] of [first, second].entries()) {
       const eventName = name + i, at = start + 900 + i * 2200
       const events = [{ kind: 'chat' as const, at, duration: 1700 }]
@@ -43,7 +43,7 @@ export const socialFrame = (walkers: readonly OfficeWalker[], now: number) => {
       const solo = (body: string): string => `<g class="social-solo" style="${delay}animation:${name}Solo ${clock} steps(1,end)">${body}</g>`
       gestures.set(walker.id, { wrap: base => ({
         hasEvents: true,
-        draw: sprite => solo(base?.draw(sprite) ?? sprite) + `<g class="social-slot" style="${delay}animation:${name}Together ${clock} steps(1,end);${expressionStyle(eventName, clock)};${emoteStyle(eventName, clock, events)}"><g class="social-lean" style="transform-origin:8px 21px;--social-lean:${angle}deg;--social-head:${name}Lean ${clock};animation:${name}Lean ${clock}">${sprite}${emotes(events, side)}</g></g>`,
+        draw: sprite => solo(base?.draw(sprite) ?? sprite) + `<g class="social-slot" style="${delay}animation:${name}Together ${clock} steps(1,end);${expressionStyle(eventName, clock)};${emoteStyle(eventName, clock, events)}"><g class="social-lean" style="transform-origin:8px 21px;--social-lean:${Number((angle * .06).toFixed(3))}px;--social-head:${name}Lean ${clock};animation:${name}Lean ${clock}">${sprite}${emotes(events, side)}</g></g>`,
         props: mirrored => solo(base?.props(mirrored) ?? ''),
       }) })
     }

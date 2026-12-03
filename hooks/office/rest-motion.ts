@@ -109,6 +109,14 @@ const CSS = '.custom-rest{transform-origin:8px 21px}.rest-slot,.rest-float,.rest
   '@media(prefers-reduced-motion:reduce){.custom-rest,.rest-slot,.rest-slot *{animation:none!important}.rest-slot{opacity:0!important}}'
 
 type Stop = readonly [number, string]
+// Override characters are PNG drawings: tilting or shearing them makes hair and
+// faces look torn on screen, so body motion uses small shifts instead.
+const unrotated = (transform: string): string => {
+  const out = transform
+    .replace(/rotate\((-?[\d.]+)deg\)/g, (_, deg: string) => `translateX(${Number((Number(deg) * .06).toFixed(3))}px)`)
+    .replace(/skewX\([^)]*\)\s*/g, '').trim()
+  return out === '' ? 'none' : out
+}
 const BODY: Readonly<Record<RestMotion, readonly Stop[]>> = {
   bounce: [[8, 'scale(1.04,.94)'], [13, 'translateY(-1.6px) rotate(-4deg)'], [19, 'scale(1.03,.95)'], [25, 'translateY(-1.15px) rotate(4deg)'], [33, 'scale(1.02,.97)'], [38, 'none']],
   phone: [[11, 'rotate(3deg)'], [18, 'rotate(4deg)'], [22, 'translateY(-1px) scaleY(1.08)'], [28, 'rotate(-3deg)'], [36, 'rotate(1deg)']],
@@ -160,10 +168,10 @@ export const restFrame = () => {
           if (motion === 'sing') events.push({ kind: 'note', at: start + active * .25 })
           if (motion === 'doze') events.push({ kind: 'sleep', at: start + active * .58, duration: 1800 })
           const pct = (n: number): string => Number(((start + active * n / 100) / span * 100).toFixed(4)) + '%'
-          body += pct(0) + '{transform:none}' + BODY[motion].map(([n, transform]) => pct(n / 52 * 100) + '{transform:' + transform + '}').join('') + pct(100) + '{transform:none}'
+          body += pct(0) + '{transform:none}' + BODY[motion].map(([n, transform]) => pct(n / 52 * 100) + '{transform:' + unrotated(transform) + '}').join('') + pct(100) + '{transform:none}'
           nod += pct(0) + '{transform:none}'
           if (motion === 'sip') {
-            for (const at of [17, 70]) nod += pct(at - 3) + '{transform:none}' + pct(at) + ',' + pct(at + 9) + '{transform:rotate(2deg) translateY(.1px)}' + pct(at + 13) + '{transform:none}'
+            for (const at of [17, 70]) nod += pct(at - 3) + '{transform:none}' + pct(at) + ',' + pct(at + 9) + '{transform:translateY(.12px)}' + pct(at + 13) + '{transform:none}'
           } else if (motion === 'snack') {
             // Four nominal 150 ms pulses, a pause, then four more. Share the
             // schedule; each character's duration keeps pulses within 135–173 ms.
@@ -173,7 +181,7 @@ export const restFrame = () => {
               nod += at(-190) + '{transform:none}'
               for (const group of [0, 850]) for (let pulse = 0; pulse < 4; pulse += 1) {
                 const ms = group + pulse * CHEW_PULSE_MS
-                nod += at(ms) + '{transform:rotate(.6deg)}' + at(ms + CHEW_PULSE_MS / 2) + '{transform:rotate(1.8deg) translateY(.1px)}' + at(ms + CHEW_PULSE_MS) + '{transform:rotate(.6deg)}'
+                nod += at(ms) + '{transform:translateY(.04px)}' + at(ms + CHEW_PULSE_MS / 2) + '{transform:translateY(.14px)}' + at(ms + CHEW_PULSE_MS) + '{transform:translateY(.04px)}'
               }
               nod += at(1600) + '{transform:none}'
             }

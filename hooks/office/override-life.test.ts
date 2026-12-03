@@ -15,9 +15,10 @@ test('a side sitter with all configured activities filtered out still breathes a
   expect(source).toBeDefined()
   expect(source.includes('data-rest-motion=')).toBe(false)
   for (const name of ['overrideBreath', 'overrideSide', 'overrideLook']) expect(source.includes('@keyframes ' + name)).toBe(true)
-  for (const clip of ['lifeHeadkS', 'lifeBodykS']) expect(source.includes('id="' + clip + '"')).toBe(true)
+  // One whole, uncut copy of the drawing: no neck split, no tilting.
   expect((source.match(/id="cs0kS"/g) ?? []).length).toBe(1)
-  expect((source.match(/href="#cs0kS"/g) ?? []).length).toBe(2)
+  expect((source.match(/href="#cs0kS"/g) ?? []).length).toBe(1)
+  expect(source.includes('clip-path="url(#lifeHead')).toBe(false)
   expect(source.includes('prefers-reduced-motion:reduce')).toBe(true)
 })
 
@@ -35,5 +36,7 @@ test('a snack uses one shared head and held-prop nod clock, including fast chewi
   for (const body of [gesture.draw('sprite'), gesture.props(true)]) expect(body.includes('--override-nod:restProgram0Nod')).toBe(true)
   expect(gesture.props(true).includes('class="override-nod"')).toBe(true)
   expect(frame.css().includes('@keyframes restProgram0Nod')).toBe(true)
-  expect((frame.css().match(/rotate\(1.8deg\)/g) ?? []).length).toBe(16)
+  const nod = frame.css().match(/@keyframes restProgram0Nod\{[^@]*/)?.[0] ?? ''
+  expect((nod.match(/translateY\(\.14px\)/g) ?? []).length).toBe(16)
+  expect(nod.includes('rotate(')).toBe(false)
 })

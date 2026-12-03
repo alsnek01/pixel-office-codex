@@ -17,10 +17,12 @@ export const OVERRIDE_LIFE_DEFS = Object.keys(NECK_ROW).map(key => {
 }).join('')
 
 export const OVERRIDE_LIFE_CSS = [
-  '@keyframes overrideBreath{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.009)}}',
-  '@keyframes overrideSway{0%,42%,78%,100%{transform:none}54%{transform:rotate(.65deg)}65%{transform:rotate(-.45deg)}}',
-  '@keyframes overrideLook{0%,18%,60%,100%{transform:none}28%,36%{transform:rotate(1.5deg)}43%,49%{transform:rotate(-1.2deg)}}',
-  '@keyframes overrideSide{0%,38%,75%,100%{transform:none}48%,60%{transform:rotate(1.1deg) translateX(.12px)}}',
+  // Whole-sprite translations only: rotating or scaling the drawing (or cutting
+  // it at the neck) tears hair and faces apart on screen.
+  '@keyframes overrideBreath{0%,100%{transform:none}50%{transform:translateY(-.14px)}}',
+  '@keyframes overrideSway{0%,42%,78%,100%{transform:none}54%{transform:translateX(.18px)}65%{transform:translateX(-.14px)}}',
+  '@keyframes overrideLook{0%,18%,60%,100%{transform:none}28%,36%{transform:translate(.22px,-.05px)}43%,49%{transform:translate(-.2px,-.05px)}}',
+  '@keyframes overrideSide{0%,38%,75%,100%{transform:none}48%,60%{transform:translateX(.22px)}}',
   '.override-breath,.override-sway{transform-origin:8px 21px}.override-look,.override-nod{transform-origin:8px var(--neck,14px)}',
   '.override-look{animation:var(--social-head,var(--override-look))}.override-nod{animation:var(--override-nod,none)}',
   '@media(prefers-reduced-motion:reduce){.override-breath,.override-sway,.override-look,.override-nod,.override-work{animation:none!important;transform:none!important}}',
@@ -38,10 +40,8 @@ export const livingPose = (tag: string, pose: SheetPose, walker: OfficeWalker, n
   if (NECK_ROW[pose] === undefined) return tag
   const x = tag.match(/ x="([^"]+)"/)?.[1] ?? '0', y = tag.match(/ y="([^"]+)"/)?.[1] ?? '0'
   const seed = hashOf(walker.id), span = 8000 + seed % 12001, delay = -((now + seed % span) % span)
-  // Replace the cell's old unanchored bob with foot-anchored breathing; moving
-  // the two uses independently inside their clips would expose the neck cut.
+  // One untouched copy of the pose: the look/nod groups move the whole sprite.
   const local = tag.replace(/ [xy]="[^"]+"| class="(?:ty|br)"/g, '')
-  const head = `<g class="override-look" style="--neck:${neckOf(pose)}px;--life-look-delay:${delay}ms;--override-look:overrideLook ${span}ms ease-in-out var(--life-look-delay) infinite"><g class="override-nod"><g clip-path="url(#lifeHead${pose})">${local}</g></g></g>`
-  const body = `<g clip-path="url(#lifeBody${pose})">${local}</g>${head}`
+  const body = `<g class="override-look" style="--neck:21px;--life-look-delay:${delay}ms;--override-look:overrideLook ${span}ms ease-in-out var(--life-look-delay) infinite"><g class="override-nod">${local}</g></g>`
   return `<g transform="translate(${x} ${y})" data-life-pose="${pose}">${lifeEnvelope(body, walker, now, pose === 'kS')}</g>`
 }
