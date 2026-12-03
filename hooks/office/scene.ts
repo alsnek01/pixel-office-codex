@@ -687,24 +687,26 @@ export const renderOfficeLayers = (scene: OfficeScene, now: number, opts: Office
   const hires = opts.characters.columns.some(column => column.status === 'custom' && (column.sourceScale ?? 1) > 1)
   const candidates: string[] = []
   const tiers = hires ? 4 : 13
-  for (let quality = 0; quality < tiers; quality += 1) {
-    const svg = renderOfficeMarkup(scene, now, { ...opts, snapshot: false }, quality, false)
-      .replace('<svg ', '<svg width="100%" height="100%" data-character-quality="' + quality + '" ')
-    const single = splitSvgLayers(svg, casts, 1)
-    if (single !== undefined) return single
-    candidates.push(svg)
-    // A faithful pixel split wins over destructive spatial downsampling.
-    if (!hires) {
-      const layers = splitSvgLayers(svg, casts, 2, true)
-      if (layers !== undefined) return layers
+  // One Svg above all: the host reloads every layer frame on each render and
+  // the frames load at different moments, which reads as flicker and jumps.
+  // So a walking character first gives up its walk cycle (one cell plus a CSS
+  // bob), then detail; several layers are only the very last resort.
+  const walking = scene.walkers.some(walker => walker.arriveAt > now)
+  const passes = walking && !opts.compactWalk ? [opts, { ...opts, compactWalk: true }] : [opts]
+  for (const pass of passes) {
+    for (let quality = 0; quality < tiers; quality += 1) {
+      const svg = renderOfficeMarkup(scene, now, { ...pass, snapshot: false }, quality, false)
+        .replace('<svg ', '<svg width="100%" height="100%" data-character-quality="' + quality + '" ')
+      const single = splitSvgLayers(svg, casts, 1)
+      if (single !== undefined) return single
+      if (pass === opts) candidates.push(svg)
+      // Try the compact walk at full detail before lowering detail.
+      if (pass === opts && passes.length > 1 && quality === 0) break
     }
   }
   for (const svg of candidates) {
     const layers = splitSvgLayers(svg, casts, 2, true)
     if (layers !== undefined) return layers
-  }
-  if (!opts.compactWalk && scene.walkers.some(walker => walker.arriveAt > now)) {
-    return renderOfficeLayers(scene, now, { ...opts, compactWalk: true })
   }
   if (hires) {
     // No snapshot timer: even the exceptional split contains every future

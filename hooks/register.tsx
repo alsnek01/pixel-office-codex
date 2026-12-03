@@ -39,6 +39,7 @@ let castConfig: CastConfig | undefined
 
 // Local render diary (last 300 Backdrop renders) next to the override folder, so
 // motion glitches seen in the real app can be traced afterwards. Never on the tick.
+const MOUNT_LEAD_MS = 200
 const renderDiary: string[] = []
 let diaryWriting = false
 function noteRender($: EngineInterface, now: number, finishedAt: number, scene: OfficeScene, sources: readonly string[]): void {
@@ -565,6 +566,8 @@ export const register: Register = on => {
     }
     const finishedAt = characterSheet === undefined ? now : await $.clock.now()
     if (characterSheet !== undefined) noteRender($, now, finishedAt, scene, sources)
-    return officeBackdrop(retimeOfficeLayers(sources, finishedAt - now), describeOffice(scene))
+    // The host still has to load the new frame after this returns; start the
+    // animations slightly ahead so a re-render never pulls walkers backwards.
+    return officeBackdrop(retimeOfficeLayers(sources, finishedAt - now + (characterSheet === undefined ? 0 : MOUNT_LEAD_MS)), describeOffice(scene))
   }).catch(($, e, next) => next(e))
 }
