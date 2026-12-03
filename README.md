@@ -66,6 +66,7 @@ claude plugin install pixel-office-codex --marketplace alsnek01/pixel-office-cod
 - 사용자 설정의 `override-characters` 폴더에 캐릭터 PNG 배치, 새 채팅·세션 재시작·재로드 시 적용함
 - `characters.png`와 개별 PNG의 병용 지원, 새 이름의 PNG는 출연 후보에 자동 추가함
 - 선택 파일 `cast.json`으로 캐릭터별 휴식 동작 지정 가능: [시트 및 설정 규격](NOTES.md)
+- 현재 사용자 캐릭터 휴식 동작은 잠시 꺼 둠 (호흡·두리번만), 토끼는 성격별 당근 간식 사용
 - 폴더 없음·빈 폴더·읽을 수 있는 캐릭터 PNG 없음은 기본 토끼와 당근 동작으로 복귀함
 - 폴더 삭제·이름 변경 후 새 채팅이나 같은 채팅 재로드 시 저장된 외형·방문자 정리, 폴더 복원 후 다시 적용함
 - 1x PNG는 원본 RGBA 우선, 2x·4x PNG는 평탄색 영역과 매끄러운 곡선으로 변환함

@@ -35,11 +35,11 @@ test('front-only gestures are filtered at both mirrored cafe seats, but shelf re
   expect(motionsForPose(REST_MOTIONS, 'kS')).toEqual(REST_MOTIONS.filter(m => !['read', 'camera', 'craft', 'review', 'sulk'].includes(m)))
   const castConfig = { motions: new Map([['custom', ['read', 'camera', 'craft', 'review'] as const]]) }
   for (const spot of ['ta', 'tc']) {
-    const svg = renderOffice({ walkers: [sitter(spot, 'custom')] }, 20_000, { characters: sheet, castConfig })
+    const svg = renderOffice({ walkers: [sitter(spot, 'custom')] }, 20_000, { characters: sheet, castConfig, customRestMotions: true })
     expect(svg.includes('data-rest-motion=')).toBe(false)
     expect(svg.includes('id="cs0kS"')).toBe(true)
   }
-  const front = renderOffice({ walkers: [sitter('sa', 'custom')] }, 20_000, { characters: sheet, castConfig })
+  const front = renderOffice({ walkers: [sitter('sa', 'custom')] }, 20_000, { characters: sheet, castConfig, customRestMotions: true })
   expect(front.includes('data-rest-motion="read"')).toBe(true)
   const shelf = renderOffice({ walkers: [{ ...sitter('shA', 'custom'), act: 'read' }] }, 20_000, { characters: sheet })
   expect(shelf.includes('href="#cs0rd"')).toBe(true)

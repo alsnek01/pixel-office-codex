@@ -53,14 +53,14 @@ test('rest events use complementary opacity windows shared with bunny eyes', () 
 test('happy rows share the same pure RGBA layered renderer and work start removes rest expressions', async () => {
   const sheet = (await loadCharacterSheet(host(EXPRESSIVE), 'fixtures'))!
   const config = { motions: new Map([['custom', ['selfie', 'snack'] as const]]) }
-  const sources = renderOfficeLayers({ walkers: [walker] }, 9000, { characters: sheet, castConfig: config })
+  const sources = renderOfficeLayers({ walkers: [walker] }, 9000, { characters: sheet, castConfig: config, customRestMotions: true })
   expect(sources.every(svg => svg.length <= 122_000 && svg.includes('data-character-quality="0"'))).toBe(true)
   expect(sources.join('').includes('kFHappy')).toBe(true)
-  const working = renderOfficeLayers({ walkers: [{ ...walker, act: 'type', route: ['d0'], desk: 0 }] }, 9000, { characters: sheet, castConfig: config }).join('')
+  const working = renderOfficeLayers({ walkers: [{ ...walker, act: 'type', route: ['d0'], desk: 0 }] }, 9000, { characters: sheet, castConfig: config, customRestMotions: true }).join('')
   expect(working.includes('kFHappy')).toBe(false)
   const completed = { ...walker, from: [244, 72] as [number, number], departAt: 1000, arriveAt: 6000, previousPose: { spot: 'shA', act: 'read' as const } }
-  const standing = renderOfficeLayers({ walkers: [completed] }, 1100, { characters: sheet, castConfig: config }).join('')
+  const standing = renderOfficeLayers({ walkers: [completed] }, 1100, { characters: sheet, castConfig: config, customRestMotions: true }).join('')
   expect(standing.includes('fSHappy')).toBe(true)
-  const walking = renderOfficeLayers({ walkers: [completed] }, 1600, { characters: sheet, castConfig: config }).join('')
+  const walking = renderOfficeLayers({ walkers: [completed] }, 1600, { characters: sheet, castConfig: config, customRestMotions: true }).join('')
   expect(walking.includes('fSHappy')).toBe(false)
 })

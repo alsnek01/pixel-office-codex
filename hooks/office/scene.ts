@@ -36,6 +36,8 @@ import { motionOf, POSE_MS, poseOffset } from './motion'
 import type { MovingWalker } from './motion'
 import { snackCss, snackGesture, snackPersonality } from './snack'
 import { DEFAULT_REST, restFrame } from './rest-motion'
+
+const CUSTOM_REST_MOTIONS = false
 import type { RestGesture } from './rest-motion'
 import { compactSvg } from './svg'
 import { splitSvgLayers, SVG_LAYER_LIMIT } from './svg-layers'
@@ -511,6 +513,8 @@ type OfficeRenderOptions = {
   daySeconds?: number
   characters?: CharacterSheet
   castConfig?: CastConfig
+  /** Tests: exercise the parked custom rest motions. */
+  customRestMotions?: boolean
   activeCodex?: ReadonlySet<string>
   /** Event-refreshed override frames omit invisible future poses/depth slices. */
   snapshot?: boolean
@@ -543,7 +547,10 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
     const spot = destOf(walker)
     const seatPose = TABLE_SEATS[spot] !== undefined ? 'kS'
       : SOFA_SEATS[spot] !== undefined || deskOfSpot(spot) !== undefined ? 'kF' : 'fS'
-    const solo = gesture ? rests.gesture(walker, now, opts.castConfig?.motions.get(cast) ?? DEFAULT_REST, seatPose)
+    // Custom (PNG) character rest motions are parked until vector part art
+    // exists: such characters only breathe and look around. Bunnies keep the
+    // carrot snack personalities. Re-enable: CUSTOM_REST_MOTIONS = true.
+    const solo = gesture ? rests.gesture(walker, now, CUSTOM_REST_MOTIONS || opts.customRestMotions === true ? opts.castConfig?.motions.get(cast) ?? DEFAULT_REST : [], seatPose)
       : snacking ? snackGesture(walker.id, now, seatPose) : undefined
     if (snacking) snackPrograms.add(snackPersonality(walker.id))
     const rest = resting ? social.wrap(walker, solo) : undefined
