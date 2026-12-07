@@ -68,8 +68,11 @@ claude plugin install pixel-office-codex --marketplace alsnek01/pixel-office-cod
 - 사용자 설정의 `override-characters` 폴더에 캐릭터 PNG 배치, 새 채팅·세션 재시작·재로드 시 적용함
 - `characters.png`와 개별 PNG의 병용 지원, 새 이름의 PNG는 출연 후보에 자동 추가함
 - 선택 파일 `cast.json`으로 캐릭터별 휴식 동작 지정 가능: [시트 및 설정 규격](NOTES.md)
-- 현재 사용자 캐릭터는 시험 기능: 휴식 동작은 잠시 꺼 둠 (호흡·두리번만), PNG가 크면 화질 저하 가능, 토끼 버전 권장
-- 폴더 없음·빈 폴더·읽을 수 있는 캐릭터 PNG 없음은 기본 토끼와 당근 동작으로 복귀함
+- 사용자 캐릭터는 `<id>.svg` 벡터 파츠 방식 권장: 눈 깜빡임·씹기·볼·행복 표정, 도착 기준 당근·케이크 간식 지원함
+- 동일 ID의 SVG와 PNG가 함께 있으면 유효한 SVG 우선, SVG 오류 시 PNG 또는 기본 토끼로 복귀함
+- SVG 장면은 고정 품질·단일 Svg·122,000자 이하 유지, 초과 시 걷기 한 칸+들썩임 후 여분 외형을 토끼로 대체함
+- PNG 휴식 동작은 기존 보류 상태 유지 (호흡·두리번만), PNG 전용 장면의 기존 화질·분할 처리 유지함
+- 폴더 없음·빈 폴더·읽을 수 있는 캐릭터 SVG·PNG 없음은 기본 토끼와 당근 동작으로 복귀함
 - 폴더 삭제·이름 변경 후 새 채팅이나 같은 채팅 재로드 시 저장된 외형·방문자 정리, 폴더 복원 후 다시 적용함
 - 1x PNG는 원본 RGBA 우선, 2x·4x PNG는 평탄색 영역과 매끄러운 곡선으로 변환함
 - 권장 4x 규격: 셀 288×384 px, 중심 x=144, 발 y=368, 전체 2880×4608 px 또는 행복 행 포함 2880×5760 px
@@ -110,3 +113,15 @@ claude plugin install pixel-office-codex --marketplace alsnek01/pixel-office-cod
 ## 라이선스
 
 [MIT](LICENSE) (원본 라이선스 유지)
+
+## SVG 캐릭터 규격
+
+- 파일명 `<id>.svg`, 기본 ID 또는 영문 소문자로 시작하는 영문·숫자·`_`·`-` 조합 48자 이내, 새 ID는 방문 명단에 합류함
+- `viewBox="0 0 288 4608"`, 셀 288×384, 중심 x=144, 발 기준선 y=368
+- 12포즈 순서: `fS fA fB bS bA bB sS sA kB kF kS rd`, 각 그룹은 `translate(0 384×행번호)` 사용함
+- 필수 파츠: `body head eyes-open mouth`, `kF`·`kS`에는 `arm-l arm-r` 추가
+- 선택 파츠: `eyes-closed mouth-open mouth-smile cheeks`, 생략 시 기본 표정·입 크기 변화로 대응함
+- 허용 도형: `g path circle ellipse rect polygon polyline line`, 단색·숫자 좌표와 translate/scale/rotate/matrix만 허용함
+- 스크립트·스타일·외부 참조·이미지·텍스트·필터·마스크·그라디언트·엔티티·주석 금지, 파일 512 KiB·포즈 12 KiB 이하
+- 선택 표정 그룹의 `display="none"`만 입력 표식으로 허용 후 제거, 동일 파츠 ID는 포즈별로 다시 사용 가능함
+- 새 채팅/재로드에서만 읽음, `cast.json` 읽기·설정 형식 유지; 벡터 간식은 토끼와 동일한 도착 기준 프로그램 사용함

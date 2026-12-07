@@ -25,7 +25,7 @@ import {
   steamAt,
 } from './art'
 import { bunnyStyle } from './casts'
-import { characterFrame } from './characters'
+import { characterFrame, hasVectors, vectorOf } from './characters'
 import type { CharacterSheet } from './characters'
 import type { CastConfig } from './cast-config'
 import { CLUTTER, DESKS, H, JANITOR_SPEED, SOFA_SEATS, TABLE_SEATS, TITLE_BAR, W, deskOfSpot, lengthOf, pointOf, pointsOf } from './layout'
@@ -44,6 +44,8 @@ import { splitSvgLayers, SVG_LAYER_LIMIT } from './svg-layers'
 import { departureFeel, settleSprite } from './game-feel'
 import { socialFrame } from './social'
 import { lifeEnvelope, OVERRIDE_LIFE_CSS } from './override-life'
+import { VECTOR_CSS, VECTOR_SNACK_DEFS, vectorBlinkStyle, vectorSnackCss, vectorSnackGesture } from './vector-motion'
+import { POSES } from './sheet-layout'
 
 const DESK_ACTS: ReadonlySet<OfficeAct> = new Set<OfficeAct>(['type', 'think', 'ask', 'rest'])
 
@@ -154,7 +156,7 @@ const JANITOR: Readonly<Record<Dir, string>> = {
 const WALK_DEFS = DIRS.map(dir => `<g id="walk-${dir}">${PERSON[dir]}</g>`).join('')
 
 /** A walk as CSS keyframes: one move, and which way the walker faces when. */
-const walking = (walker: OfficeWalker, name: string, now: number, shared: boolean, snapshot = false, compact = false): { css: string; svg: string; defs: string; select?: (start: number, end: number) => string } => {
+const walking = (walker: OfficeWalker, name: string, now: number, shared: boolean, snapshot = false, compact = false, vectorMotion = false): { css: string; svg: string; defs: string; select?: (start: number, end: number) => string } => {
   const previousAct = (walker as MovingWalker).previousPose?.act
   const wasResting = previousAct === 'idle' || previousAct === 'rest'
   const isResting = walker.act === 'idle' || walker.act === 'rest' || walker.act === 'leave'
@@ -203,7 +205,7 @@ const walking = (walker: OfficeWalker, name: string, now: number, shared: boolea
     if (used.has(dir)) {
       if (snapshot && !windows.some(w => w.dir === dir && w.start <= now && w.end > now)) continue
       css += `@keyframes ${name}${dir}{${facing[dir]}100%{opacity:0}}`
-      const gait = `${shadow(0, 0)}<g class="compact-gait" style="animation-delay:-${now % 440}ms">${use('fA', -8, -21)}</g>`
+      const gait = `${shadow(0, 0)}<g class="compact-gait" style="animation-delay:-${now % 440}ms">${use(vectorMotion ? dir === 'u' ? 'bA' : dir === 'd' ? 'fA' : 'sA' : 'fA', -8, -21)}</g>`
       const sprite = departureFeel(compact ? (dir === 'l' ? `<g transform="scale(-1 1)">${gait}</g>` : gait) : snapshot || !shared || walker.kind === 'janitor' ? look[dir] : use(`walk-${dir}`, 0, 0), walker, now, completed, called)
       const faceMarkup = snapshot ? sprite : `<g opacity="0" style="animation:${name}${dir} ${timing}">${sprite}</g>`
       facings.set(dir, faceMarkup)
@@ -522,6 +524,7 @@ type OfficeRenderOptions = {
   compactWalk?: boolean
 }
 const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderOptions = {}, quality?: number, keepPriority = true): string => {
+  const vectorMode = hasVectors(opts.characters)
   const characters = characterFrame(opts.characters)
   const rests = restFrame()
   const social = socialFrame(scene.walkers, now)
@@ -539,10 +542,11 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
   let glow = ''
 
   scene.walkers.forEach((walker, i) => {
-    const walk = walking(walker, `k${i}`, now, opts.characters === undefined, opts.snapshot, opts.compactWalk)
+    const walk = walking(walker, `k${i}`, now, opts.characters === undefined, opts.snapshot, opts.compactWalk, vectorMode)
     const resting = walker.act === 'idle' || walker.act === 'rest'
     const cast = walker.appearance
-    const gesture = resting && cast !== undefined && opts.characters?.roster.includes(cast)
+    const vector = vectorOf(opts.characters, cast)
+    const gesture = resting && vector === undefined && cast !== undefined && opts.characters?.roster.includes(cast)
     const snacking = resting && !gesture
     // Rolled once per sit (walker + arrival): personality, tempo, foods, start delay.
     const program = snackProgram(walker.id, walker.arriveAt)
@@ -552,15 +556,16 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
     // Custom (PNG) character rest motions are parked until vector part art
     // exists: such characters only breathe and look around. Bunnies keep the
     // carrot snack personalities. Re-enable: CUSTOM_REST_MOTIONS = true.
-    const solo = gesture ? rests.gesture(walker, now, CUSTOM_REST_MOTIONS || opts.customRestMotions === true ? opts.castConfig?.motions.get(cast) ?? DEFAULT_REST : [], seatPose)
+    const solo = vector !== undefined && resting ? vectorSnackGesture(program, now, seatPose, vector.poses[POSES.indexOf(seatPose)]!.mouth)
+      : gesture ? rests.gesture(walker, now, CUSTOM_REST_MOTIONS || opts.customRestMotions === true ? opts.castConfig?.motions.get(cast) ?? DEFAULT_REST : [], seatPose)
       : snacking ? snackGesture(program, now, seatPose) : undefined
-    if (snacking) { snackPrograms.add(snackCss(program.kind)); snackPrograms.add(foodCss(program.foods)) }
+    if (snacking) { snackPrograms.add(snackCss(program.kind)); snackPrograms.add(foodCss(program.foods)); if (vector !== undefined) snackPrograms.add(vectorSnackCss(program)) }
     const rest = resting ? social.wrap(walker, solo) : undefined
     const settledRest = rest === undefined ? undefined : { ...rest, draw: (sprite: string) => settleSprite(rest.draw(sprite), walker, now), props: (side: boolean) => settleSprite(gesture ? lifeEnvelope(rest.props(side), walker, now, seatPose === 'kS') : rest.props(side), walker, now) }
     const pose = poseOf(walker, false, settledRest)
     const style = ` data-walker="${walker.id.replace(/[&"<>]/g, '')}" class="person${i}"`
     css += walk.css
-    css += `.person${i}{${bunnyStyle(walker)}}`
+    css += `.person${i}{${bunnyStyle(walker)}${vector === undefined ? '' : ';' + vectorBlinkStyle(walker, now)}}`
     walkDefs += characters.draw(walk.defs, walker, false, walk.defs.includes('standEventHappy'))
 
     if (walk.svg !== '') {
@@ -656,8 +661,8 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
     // The top stays in view and a wide window crops the floor: the board is up there.
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ${-TITLE_BAR} ${W} ${H + TITLE_BAR}" preserveAspectRatio="xMidYMin meet" shape-rendering="auto">`,
     // Long loops keep their phase across redraws instead of starting over.
-    `<style>${CSS}${MOTION}${nightCss(opts.dark === true, opts.daySeconds)}.cd{animation-delay:-${now % 96_000}ms}${opts.characters === undefined ? '' : OVERRIDE_LIFE_CSS + `.fa,.fb{animation-delay:-${now % 440}ms}`}${opts.compactWalk ? '@keyframes compactGait{0%,100%{transform:rotate(-1.5deg)}25%,75%{transform:translateY(-.4px)}50%{transform:rotate(1.5deg)}}.compact-gait{animation:compactGait 440ms ease-in-out infinite;transform-origin:0px 0px}@media(prefers-reduced-motion:reduce){.compact-gait{animation:none}}' : ''}${css}${rests.css()}${social.css()}${[...snackPrograms].join('')}</style>`,
-    DEFS.replace('</defs>', `${walkDefs}</defs>`),
+    `<style>${CSS}${MOTION}${vectorMode ? VECTOR_CSS : ''}${nightCss(opts.dark === true, opts.daySeconds)}.cd{animation-delay:-${now % 96_000}ms}${opts.characters === undefined ? '' : OVERRIDE_LIFE_CSS + `.fa,.fb{animation-delay:-${now % 440}ms}`}${opts.compactWalk ? (vectorMode ? '@keyframes compactGait{0%,50%,100%{transform:none}25%,75%{transform:translateY(-.4px)}}' : '@keyframes compactGait{0%,100%{transform:rotate(-1.5deg)}25%,75%{transform:translateY(-.4px)}50%{transform:rotate(1.5deg)}}') + '.compact-gait{animation:compactGait 440ms ease-in-out infinite;transform-origin:0px 0px}@media(prefers-reduced-motion:reduce){.compact-gait{animation:none}}' : ''}${css}${rests.css()}${social.css()}${[...snackPrograms].join('')}</style>`,
+    DEFS.replace('</defs>', `${walkDefs}${vectorMode ? VECTOR_SNACK_DEFS : ''}</defs>`),
     `<g data-office-layer="room">${ROOM}</g><g data-office-layer="actors">`,
     back,
     paper(scene, janitor, now, false),
@@ -674,17 +679,69 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
   if (markup.length > 118_000) markup = shareFrameMotion(markup)
   try {
     const defs = characters.defs(quality === undefined ? 122_000 - markup.length : Number.MAX_SAFE_INTEGER, quality, keepPriority)
+    if (vectorMode) {
+      // Finish one document before pruning CSS/defs, so use-shadow parts stay reachable.
+      const full = defs === '' ? markup : markup.replace('</defs>', defs.slice(6, -7) + '</defs>')
+      const packed = shareFrameMotion(compactSvg(full, new Set(scene.walkers.map(w => w.kind === 'main' ? 'claude' : w.kind === 'janitor' ? 'janitor' : w.cast))))
+      return splitSvgLayers(packed, new Set(), 1)?.[0] ?? packed
+    }
     return defs === '' ? markup : markup.replace('</defs>', `</defs>${defs}`)
-  } catch {
+  } catch (error) {
+    if (vectorMode) throw error
     return renderOffice(scene, now, { dark: opts.dark, daySeconds: opts.daySeconds, activeCodex: opts.activeCodex })
   }
 }
 
 /** Single-document compatibility renderer; built-in bunnies retain this path. */
-export const renderOffice = (scene: OfficeScene, now: number, opts: OfficeRenderOptions = {}): string => renderOfficeMarkup(scene, now, opts)
+export const renderOffice = (scene: OfficeScene, now: number, opts: OfficeRenderOptions = {}): string =>
+  hasVectors(opts.characters) ? renderVectorOffice(scene, now, opts) : renderOfficeMarkup(scene, now, opts)
+
+/** Fixed full-detail packing. Planning uses the scene's clocks, never render-time digits.
+ * Reserve room for clock strings; remounts of the same scene retain the same plan. */
+const VECTOR_BUDGET = 122_000
+const VECTOR_RESERVE = 2048
+type VectorPlan = { compactWalk: boolean; retained: ReadonlySet<string> }
+const vectorPlans = new WeakMap<OfficeScene, Map<CharacterSheet, Map<string, VectorPlan>>>()
+const renderVectorOffice = (scene: OfficeScene, now: number, opts: OfficeRenderOptions): string => {
+  const sheet = opts.characters!
+  let plans = vectorPlans.get(scene)
+  if (plans === undefined) { plans = new Map(); vectorPlans.set(scene, plans) }
+  let variants = plans.get(sheet)
+  if (variants === undefined) { variants = new Map(); plans.set(sheet, variants) }
+  const variant = JSON.stringify([opts.dark === true, opts.daySeconds === undefined, opts.compactWalk === true,
+    [...opts.activeCodex ?? []].sort(), opts.customRestMotions === true ? [...opts.castConfig?.motions ?? []] : null])
+  let plan = variants.get(variant)
+  const withPlan = (retained: ReadonlySet<string>): CharacterSheet => ({ ...sheet,
+    columns: sheet.columns.map((c, i) => retained.has(sheet.keys[i]!) ? c : { status: 'empty' }),
+    roster: sheet.roster.filter(key => retained.has(key)),
+  })
+  const render = (at: number, retained: ReadonlySet<string>, compactWalk: boolean): string => renderOfficeMarkup(scene, at,
+    { ...opts, characters: withPlan(retained), snapshot: false, compactWalk }, 0, false)
+      .replace('<svg ', '<svg width="100%" height="100%" data-character-quality="vector" ')
+  if (plan === undefined) {
+    const retained = new Set(scene.walkers.map(w => w.appearance).filter((v): v is string => v !== undefined))
+    const anchor = scene.walkers.length ? Math.max(...scene.walkers.map(w => w.departAt)) : 0
+    // Cover social seating and departure/arrival transitions independently of now.
+    const times = [...new Set([anchor, ...scene.walkers.flatMap(w => [w.arriveAt, w.arriveAt + 520]).filter(at => at >= anchor)])]
+    const fits = (compact: boolean): boolean => times.every(at => render(at, retained, compact).length <= VECTOR_BUDGET - VECTOR_RESERVE)
+    let compactWalk = opts.compactWalk === true
+    if (!fits(compactWalk)) {
+      compactWalk = true
+      // Visitors give up custom art first; main is last. No source changes tiers.
+      const priority = [...scene.walkers].sort((a, b) => Number(b.kind === 'main') - Number(a.kind === 'main') || Number(a.visitUntil !== undefined) - Number(b.visitUntil !== undefined) || a.id.localeCompare(b.id))
+      const remove = [...new Set(priority.map(w => w.appearance).filter((v): v is string => v !== undefined))].reverse()
+      for (const key of remove) { if (fits(true)) break; retained.delete(key) }
+    }
+    plan = { retained, compactWalk }; variants.set(variant, plan)
+  }
+  const svg = render(now, plan.retained, plan.compactWalk)
+  if (svg.length > VECTOR_BUDGET) throw new Error('Vector office exceeds the single SVG budget')
+  return svg
+}
 
 /** Prefer one complete CSS timeline. Overflow has two fixed semantic layers. */
 export const renderOfficeLayers = (scene: OfficeScene, now: number, opts: OfficeRenderOptions = {}): string[] => {
+  if (hasVectors(opts.characters)) return [renderVectorOffice(scene, now, opts)]
   const casts = new Set(scene.walkers.map(walker => walker.kind === 'main' ? 'claude' : walker.kind === 'janitor' ? 'janitor' : walker.cast))
   if (opts.characters === undefined) {
     const svg = renderOffice(scene, now, opts)

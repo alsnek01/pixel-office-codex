@@ -15,7 +15,8 @@
 | `hooks/office/bunny.ts`, `casts.ts` | 토끼 그림·모델별 외형·털빛 |
 | `hooks/office/snack.ts` | 긴 간식 먹기(당근·딸기 케이크 번갈아)·씹기·빈손 대기 |
 | `hooks/office/rest-motion.ts`, `cast-config.ts` | 휴식 소품·허용 자세·시간표·설정 |
-| `hooks/office/characters.ts`, `png.ts`, `sheet-layout.ts`, `sheet-reference.ts` | PNG 읽기·시트 규격·SVG 변환·프레임 예산 |
+| `hooks/office/characters.ts`, `png.ts`, `sheet-layout.ts`, `sheet-reference.ts` | PNG·SVG 읽기·시트 규격·우선순위·프레임 예산 |
+| `hooks/office/vector-character.ts`, `vector-motion.ts` | 화이트리스트 파서·파츠/도형 공유·기존 간식 타이밍 연결 |
 | `hooks/office/rgba-runs.ts`, `character-palette.ts` | 원본 RGBA 면 변환·단일 문서 호환 렌더러의 대체 티어 |
 | `hooks/office/svg-layers.ts`, `backdrop.ts` | 단일 문서 우선·안정된 배경 분할·조립 시간 보정 |
 | `hooks/office/override-life.ts` | 원본 셀 공유 머리·몸 클립, 호흡·고개·체중 이동 |
@@ -29,7 +30,7 @@
 - Codex 프로세스 조회는 세션 시작·턴 종료·완료 알림 및 발견한 프로세스가 있는 동안의 60초 간격으로 제한함
 - 창밖·조명은 86400초 CSS 주기와 자정 기준 음수 delay로 진행함
 - 휴식 모션도 CSS만 사용, 모션 진행을 위한 매초 상태 저장·배경 재렌더링 없음
-- SVG 프레임 상한 122,000자, 공유 `<defs>`와 화질 티어 유지함
+- SVG 프레임 상한 122,000자, 벡터 파츠는 공유 `<defs>`·고정 품질·단일 Svg 유지함; PNG 전용 경로의 기존 티어 유지함
 
 ## 행동과 업무 복귀 (`world.ts`)
 
@@ -292,3 +293,24 @@ claude plugin validate .
 
 - 출시 시 `.claude-plugin/plugin.json`의 `version` 증가와 `CHANGELOG.md` 기록 필요
 - 같은 버전의 `vX.Y.Z` 태그를 올리면 `Release` 워크플로가 버전 일치 확인 후 GitHub 릴리스 생성함
+
+## 벡터 파츠 오버라이드
+
+- `<id>.svg`를 세션 시작/재로드에만 최대 512 KiB 읽음, 같은 ID의 SVG가 개별 PNG·전체 PNG보다 우선함
+- 잘못된 SVG 한 개는 한 번 기록하고 해당 PNG 또는 토끼로 대체, 다른 캐릭터 로드는 계속함
+- 루트 viewBox `0 0 288 4608`, 12개 포즈 `fS fA fB bS bA bB sS sA kB kF kS rd` 순서·행 이동 검증함
+- 셀 288×384·중심 x=144·발 y=368, 스프라이트 변환 `translate(-1 -2) scale(.0625)`로 중심 (8, 21) 정렬함
+- 필수 파츠 `body head eyes-open mouth`, 착석 `kF/kS`에는 `arm-l arm-r` 필수; `eyes-closed mouth-open mouth-smile cheeks` 선택
+- 중복 파츠 ID는 포즈 내부에서만 금지, 출력은 `vp-*` 클래스로 바꿈; 포즈별 입력 상한 12 KiB
+- `g path circle ellipse rect polygon polyline line`·명시 색상·숫자 속성만 재구성, `translate scale rotate matrix`의 인수 개수 검증함
+- 외부 참조·script/style·image/text·filter/mask/gradient·이벤트 속성·엔티티·주석/선언 거부함
+- 납품 형식의 선택 표정 그룹 `display="none"`은 유일한 추가 입력 표식으로 허용 후 제거함
+- 소수 첫째 자리·짧은 절대/상대 경로 선택·기본 속성 제거·공통 stroke 승격·거울 복제와 같은 하위 도형 공유함
+- 실제 참조한 포즈만 출력, 장면의 출발/도착 시각으로 예산 계획을 고정해 재렌더 시 품질 변화 방지함
+- 예산 초과 시 걷기 한 칸+CSS 상하 이동, 그다음 방문자 우선 토끼 대체; 벡터 장면의 다중 Svg·품질 티어 변경 없음
+- `snackProgram(id, arriveAt)`·620ms 씹기·행복 표정·음식/부스러기 재사용, 입 위치에 맞춘 소품과 캐릭터 팔 사용, 토끼 손 제거함
+- 몸 전체 호흡·물기 이동만 사용, 머리/목 분할·회전·비틀기 없음; `CUSTOM_REST_MOTIONS = false` 유지함
+- 합성 도형으로 보안·우선순위·대체·단일 Svg 예산·데스크톱/모바일 수용 검사, 사용자 원본 아트는 저장소에 포함하지 않음
+
+- `cast.json` 파싱·PNG 설정 경로 유지, 벡터 휴식은 지정된 파츠 간식 프로그램을 사용함
+- 가정 사항: `kB`도 발 y=368인 입력이므로 기존 책상 착석 기준선 17.22에 맞춰 전체 셀을 위로 3.78만큼 이동함 (셀 배율·중심·걷기 경로 유지)

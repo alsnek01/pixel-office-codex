@@ -1,0 +1,49 @@
+import type { OfficeWalker } from '../../types'
+import type { RestGesture, RestPose } from './rest-motion'
+import type { SnackProgram } from './snack-program'
+import { CHEW_PULSE_MS, snackCss } from './snack-program'
+import { SNACK_DEFS, snackGesture } from './snack'
+import { hashOf } from './pixel'
+
+// Same food, stages and crumbs; the supplied character already has hands.
+export const VECTOR_SNACK_DEFS = SNACK_DEFS.slice(SNACK_DEFS.indexOf('<g id="snackFood"'), SNACK_DEFS.indexOf('<g id="snackFront"'))
+  .replace('id="snackFood"', 'id="vpSnackFood"').replace('<use href="#snackPaws"/>', '')
+
+export const VECTOR_CSS = [
+  '@keyframes vpBlinkOpen{0%,92%,100%{opacity:1}94%,97%{opacity:0}}',
+  '@keyframes vpBlinkClosed{0%,92%,100%{opacity:0}94%,97%{opacity:1}}',
+  '.vp-blink-open{animation:vpBlinkOpen var(--vp-blink,5200ms) var(--vp-blink-delay,0ms) infinite steps(1,end)}.vp-blink-closed{opacity:0;animation:vpBlinkClosed var(--vp-blink,5200ms) var(--vp-blink-delay,0ms) infinite steps(1,end)}',
+  '@keyframes vpMouthOpen{0%,46%,100%{opacity:0}12%,58%{opacity:1}82%{opacity:0}}',
+  '@keyframes vpMouthClosed{0%,46%,100%{opacity:1}12%,58%{opacity:0}82%{opacity:1}}',
+  `.vp-mouth-beat{opacity:0;animation:vpMouthOpen ${CHEW_PULSE_MS}ms var(--fast-delay,0ms) infinite steps(1,end)}.vp-mouth-shut{animation:vpMouthClosed ${CHEW_PULSE_MS}ms var(--fast-delay,0ms) infinite steps(1,end)}`,
+  '.vp-puff,.vp-mouth-scale{transform-box:fill-box;transform-origin:center}.vp-puff{animation:var(--chew,none)}.vp-mouth-scale{animation:var(--snack-mouth,none)}',
+  '.vp-rest .snack-body{animation:none}.vp-dip{animation:var(--vp-head,none)}',
+  // The world/sprite alignment stays exact; only food tips move to the mouth.
+  '@media(prefers-reduced-motion:reduce){.vp-blink-open{animation:none!important;opacity:1!important}.vp-blink-closed,.vp-mouth-beat{animation:none!important;opacity:0!important}.vp-mouth-shut{animation:none!important;opacity:1!important}.vp-puff,.vp-mouth-scale,.vp-dip{animation:none!important;transform:none!important}}',
+].join('')
+
+/** Derive the bite dip from the existing personality keyframes, in room units. */
+export const vectorSnackCss = (program: SnackProgram): string => {
+  const name = 'sn' + program.kind
+  const head = snackCss(program.kind).match(new RegExp(`@keyframes ${name}Head\\{(?:[^{}]*\\{[^{}]*\\})+\\}`))?.[0] ?? ''
+  return head.replace(name + 'Head', name + 'VectorHead').replaceAll('translate(2px,4px) rotate(2deg)', 'translate(.12px,.25px)') +
+    `.vp-rest.sn-${program.kind}{--vp-head:${name}VectorHead var(--snack-clock)}`
+}
+
+export const vectorBlinkStyle = (walker: OfficeWalker, now: number): string => {
+  const seed = hashOf(walker.id), span = 4300 + seed % 2201
+  return `--vp-blink:${span}ms;--vp-blink-delay:${-((now + seed % span) % span)}ms;`
+}
+
+/** Reuse arrival, settle, personalities, food clocks, emotes and continuous chew gates. */
+export const vectorSnackGesture = (program: SnackProgram, now: number, pose: RestPose, mouth: readonly [number, number]): RestGesture => {
+  const base = snackGesture(program, now, pose)
+  const wrap = (markup: string): string => markup.replace('class="resting ', 'class="resting vp-rest ')
+  // Leave the lips visible between bites; the shared lift brings the tip closer.
+  const x = Number((mouth[0] + .2).toFixed(2)), y = Number((mouth[1] + .65).toFixed(2))
+  return {
+    hasEvents: true,
+    draw: sprite => wrap(base.draw(`<g class="vp-dip">${sprite}</g>`)),
+    props: side => wrap(base.props(side).replace(/<use href="#snack(?:Side|Front)"\/>/, `<g class="vp-food" transform="translate(${x} ${y}) scale(.85) translate(-8 -14.8)"><use href="#vpSnackFood"/></g>`)),
+  }
+}

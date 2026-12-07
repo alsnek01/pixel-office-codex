@@ -8,8 +8,10 @@ import type { Sample } from './character-palette'
 import { rgbaRuns } from './rgba-runs'
 import { livingPose } from './override-life'
 import { prepareRegionTrace } from './region-tracer'
+import { readVectorCharacter, vectorDefinitions, VECTOR_FILE_LIMIT } from './vector-character'
+import type { VectorCharacter } from './vector-character'
 
-type Column = { status: 'empty' | 'original' } | { status: 'custom'; sourceScale?: number; happyRows?: ReadonlySet<number>; pose: (quality: number, row: number) => string }
+type Column = { status: 'empty' | 'original' } | { status: 'custom'; vector?: VectorCharacter; sourceScale?: number; happyRows?: ReadonlySet<number>; pose: (quality: number, row: number) => string }
 export type CharacterSheet = {
   columns: readonly Column[]
   keys: readonly string[]
@@ -177,7 +179,7 @@ const sheetOf = (columns: Column[], keys: string[]): CharacterSheet => {
   return { columns, keys, roster }
 }
 
-/** PNG-only workflow: empty and unchanged atlas columns need no user sidecar. */
+/** PNG workflow: empty and unchanged atlas columns need no user sidecar. */
 export const readCharacterPng = (bytes: Uint8Array, width: number) => {
   if (bytes.length < 24) throw new Error('Missing PNG dimensions')
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
@@ -209,7 +211,7 @@ export async function loadCharacterSheet($: EngineInterface, directory: string):
     return undefined
   }
   const names = entries.filter(entry => entry.kind === 'file' && !entry.isLink)
-    .map(entry => entry.name).filter(name => name.endsWith('.png') && CHARACTER_ID.test(name.slice(0, -4))).sort()
+    .map(entry => entry.name).filter(name => /\.(png|svg)$/.test(name) && CHARACTER_ID.test(name.slice(0, -4))).sort()
   const columns: Column[] = COLUMNS.map(() => emptyColumn)
   const keys: string[] = [...COLUMNS]
   let skipped = 0
@@ -223,7 +225,7 @@ export async function loadCharacterSheet($: EngineInterface, directory: string):
     }
   }
   for (const name of names) {
-    if (name === CHARACTER_SHEET_FILE) continue
+    if (name === CHARACTER_SHEET_FILE || !name.endsWith('.png')) continue
     const key = name.slice(0, -4)
     try {
       const bytes = await readPng($, `${directory}/${name}`)
@@ -240,6 +242,22 @@ export async function loadCharacterSheet($: EngineInterface, directory: string):
     } catch (error) {
       $.ui.log(`pixel-office-codex: ${name}: ${error instanceof Error ? error.message : String(error)}; built-in characters retained`)
       skipped += 1
+    }
+  }
+  // SVG is read last so a valid vector wins; a bad one leaves its PNG intact.
+  for (const name of names.filter(one => one.endsWith('.svg'))) {
+    try {
+      if ((entries.find(entry => entry.name === name)?.size ?? 0) > VECTOR_FILE_LIMIT) throw new Error('SVG exceeds 512 KiB')
+      const { base64 } = await $.fs.read(directory + '/' + name, { as: 'bytes' })
+      if (base64.length > Math.ceil(VECTOR_FILE_LIMIT / 3) * 4) throw new Error('SVG exceeds 512 KiB')
+      const bytes = Uint8Array.from(atob(base64), ch => ch.charCodeAt(0))
+      const vector = readVectorCharacter(new TextDecoder('utf-8').decode(bytes))
+      const key = name.slice(0, -4), existing = keys.indexOf(key)
+      const column: Column = { status: 'custom', vector, pose: () => '' }
+      if (existing < 0) { keys.push(key); columns.push(column) }
+      else columns[existing] = column
+    } catch (error) {
+      $.ui.log('pixel-office-codex: ' + name + ': ' + (error instanceof Error ? error.message : String(error)) + '; PNG or built-in character retained')
     }
   }
   if (skipped > 0) $.ui.log(`pixel-office-codex: skipped ${skipped} unreadable character PNG file(s)`)
@@ -264,6 +282,14 @@ export const characterFrame = (sheet: CharacterSheet | undefined): {
         return `href="#${id}"`
       })
       const column = sheet.columns[col]
+      if (column?.status === 'custom' && column.vector !== undefined) {
+        // The supplied kB cell uses the full y=368 baseline. The desk carrier
+        // ends at the built-in seated feet (17.22), not standing feet (21).
+        drawn = drawn.replace(/<use\b[^>]*href="#cs\d+kB"[^>]*\/>/g, tag => {
+          const y = Number(tag.match(/ y="([^"]+)"/)?.[1] ?? 0) - 3.78
+          return tag.replace(/ y="[^"]+"/g, '').replace('/>', ' y="' + Number(y.toFixed(3)) + '"/>')
+        })
+      }
       if (expressions && column?.status === 'custom') drawn = drawn.replace(/<use\b[^>]*href="#(cs\d+(kF|kS|fS))"[^>]*\/>/g, (tag, id: string, pose: 'kF' | 'kS' | 'fS') => {
         const row = HAPPY_ROWS[pose]
         if (row === undefined || !column.happyRows?.has(row)) return tag
@@ -280,10 +306,16 @@ export const characterFrame = (sheet: CharacterSheet | undefined): {
       if (sheet === undefined || used.size === 0) return ''
       const pack = (quality: number, settledQuality: number, upgrades: ReadonlyMap<string, number> = new Map()): string | undefined => {
         const shared = new Map<string, string>()
-        let body = '<defs>'
+        const vectors = [...used].flatMap(([id, { col, row }]) => {
+          const column = sheet.columns[col]
+          const pose = column?.status === 'custom' ? column.vector?.poses[row] : undefined
+          return pose === undefined ? [] : [{ id, pose }]
+        })
+        let body = '<defs>' + vectorDefinitions(vectors)
         for (const [id, { col, row, settled, main }] of used) {
           const tier = forcedQuality !== undefined && keepPriority && (settled || main) ? 0 : upgrades.get(id) ?? (settled ? settledQuality : quality)
           const column = sheet.columns[col]
+          if (column?.status === 'custom' && column.vector !== undefined) continue
           const hires = column?.status === 'custom' && (column.sourceScale ?? 1) > 1
           const step = hires ? 1 : PROFILES[tier]?.step ?? 1
           const paths = column?.status === 'custom' ? column.pose(tier, row) : ''
@@ -343,3 +375,10 @@ export const characterFrame = (sheet: CharacterSheet | undefined): {
     },
   }
 }
+
+/** Vector metadata is cached at session start; this never touches the filesystem. */
+export const vectorOf = (sheet: CharacterSheet | undefined, appearance: string | undefined): VectorCharacter | undefined => {
+  const column = appearance === undefined ? undefined : sheet?.columns[sheet.keys.indexOf(appearance)]
+  return column?.status === 'custom' ? column.vector : undefined
+}
+export const hasVectors = (sheet: CharacterSheet | undefined): boolean => sheet?.columns.some(c => c.status === 'custom' && c.vector !== undefined) === true
