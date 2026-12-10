@@ -11,7 +11,7 @@ const groupOf = (walker: OfficeWalker): string | undefined => {
   return table !== undefined ? 'table' + table.table : SOFA_SEATS[spot] !== undefined ? 'sofa' : undefined
 }
 /** Pair only seated neighbours. A rare empty-handed exchange takes priority over solo props. */
-export const socialFrame = (walkers: readonly OfficeWalker[], now: number) => {
+export const socialFrame = (walkers: readonly OfficeWalker[], now: number, showEmotes: (walker: OfficeWalker) => boolean = () => true) => {
   const gestures = new Map<string, { wrap: (base: RestGesture | undefined) => RestGesture }>()
   let css = ''
   const resting = walkers.filter(w => (w.act === 'idle' || w.act === 'rest') && w.arriveAt <= now && groupOf(w) !== undefined).sort((a, b) => a.id.localeCompare(b.id))
@@ -43,7 +43,7 @@ export const socialFrame = (walkers: readonly OfficeWalker[], now: number) => {
       const solo = (body: string): string => `<g class="social-solo" style="${delay}animation:${name}Solo ${clock} steps(1,end)">${body}</g>`
       gestures.set(walker.id, { wrap: base => ({
         hasEvents: true,
-        draw: sprite => solo(base?.draw(sprite) ?? sprite) + `<g class="social-slot" style="${delay}animation:${name}Together ${clock} steps(1,end);${expressionStyle(eventName, clock)};${emoteStyle(eventName, clock, events)}"><g class="social-lean" style="transform-origin:8px 21px;--social-lean:${Number((angle * .06).toFixed(3))}px;--social-head:${name}Lean ${clock};animation:${name}Lean ${clock}">${sprite}${emotes(events, side)}</g></g>`,
+        draw: sprite => solo(base?.draw(sprite) ?? sprite) + `<g class="social-slot" style="${delay}animation:${name}Together ${clock} steps(1,end);${expressionStyle(eventName, clock)};${emoteStyle(eventName, clock, events)}"><g class="social-lean" style="transform-origin:8px 21px;--social-lean:${Number((angle * .06).toFixed(3))}px;--social-head:${name}Lean ${clock};animation:${name}Lean ${clock}">${sprite}${showEmotes(walker) ? emotes(events, side) : ''}</g></g>`,
         props: mirrored => solo(base?.props(mirrored) ?? ''),
       }) })
     }

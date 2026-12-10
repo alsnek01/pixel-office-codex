@@ -47,6 +47,7 @@ import { socialFrame } from './social'
 import { lifeEnvelope, OVERRIDE_LIFE_CSS } from './override-life'
 import { VECTOR_CSS, VECTOR_SNACK_DEFS, SHARED_VECTOR_SNACK_DEFS, sharedVectorSnackDefinitions, vectorBlinkStyle, vectorSnackCss, vectorSnackGesture } from './vector-motion'
 import { POSES } from './sheet-layout'
+import { vectorOcclusion } from './vector-occlusion'
 
 const DESK_ACTS: ReadonlySet<OfficeAct> = new Set<OfficeAct>(['type', 'think', 'ask', 'rest'])
 
@@ -157,7 +158,7 @@ const JANITOR: Readonly<Record<Dir, string>> = {
 const WALK_DEFS = DIRS.map(dir => `<g id="walk-${dir}">${PERSON[dir]}</g>`).join('')
 
 /** A walk as CSS keyframes: one move, and which way the walker faces when. */
-const walking = (walker: OfficeWalker, name: string, now: number, shared: boolean, snapshot = false, compact = false, vectorMotion = false, remainingOnly = false): { css: string; svg: string; defs: string; select?: (start: number, end: number) => string } => {
+const walking = (walker: OfficeWalker, name: string, now: number, shared: boolean, snapshot = false, compact = false, vectorMotion = false, remainingOnly = false, showEmotes = true): { css: string; svg: string; defs: string; select?: (start: number, end: number) => string } => {
   const previousAct = (walker as MovingWalker).previousPose?.act
   const wasResting = previousAct === 'idle' || previousAct === 'rest'
   const isResting = walker.act === 'idle' || walker.act === 'rest' || walker.act === 'leave'
@@ -208,7 +209,7 @@ const walking = (walker: OfficeWalker, name: string, now: number, shared: boolea
       if (snapshot && !windows.some(w => w.dir === dir && w.start <= now && w.end > now)) continue
       css += `@keyframes ${name}${dir}{${facing[dir]}100%{opacity:0}}`
       const gait = `${shadow(0, 0)}<g class="compact-gait" style="animation-delay:-${now % 440}ms">${use(vectorMotion ? dir === 'u' ? 'bA' : dir === 'd' ? 'fA' : 'sA' : 'fA', -8, -21)}</g>`
-      const sprite = departureFeel(compact ? (dir === 'l' ? `<g transform="scale(-1 1)">${gait}</g>` : gait) : snapshot || !shared || walker.kind === 'janitor' ? look[dir] : use(`walk-${dir}`, 0, 0), walker, now, completed, called)
+      const sprite = departureFeel(compact ? (dir === 'l' ? `<g transform="scale(-1 1)">${gait}</g>` : gait) : snapshot || !shared || walker.kind === 'janitor' ? look[dir] : use(`walk-${dir}`, 0, 0), walker, now, completed, called, showEmotes)
       const faceMarkup = snapshot ? sprite : `<g opacity="0" style="animation:${name}${dir} ${timing}">${sprite}</g>`
       facings.set(dir, faceMarkup)
       body += faceMarkup
@@ -529,7 +530,8 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
   const vectorMode = hasVectors(opts.characters)
   const characters = characterFrame(opts.characters)
   const rests = restFrame()
-  const social = socialFrame(scene.walkers, now)
+  const social = socialFrame(scene.walkers, now, w => vectorOf(opts.characters, w.appearance) === undefined)
+  const occlusion = vectorOcclusion()
   const snackPrograms = new Set<string>()
   const snacks: SnackProgram[] = []
   let bunnySnacking = false, vectorSnacking = false
@@ -549,7 +551,7 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
     const resting = walker.act === 'idle' || walker.act === 'rest'
     const cast = walker.appearance
     const vector = vectorOf(opts.characters, cast)
-    const walk = walking(walker, `k${i}`, now, opts.characters === undefined, opts.snapshot, opts.compactWalk, vectorMode, vector !== undefined)
+    const walk = walking(walker, `k${i}`, now, opts.characters === undefined, opts.snapshot, opts.compactWalk, vectorMode, vector !== undefined, vector === undefined)
     const gesture = resting && vector === undefined && cast !== undefined && opts.characters?.roster.includes(cast)
     const snacking = resting && !gesture
     // Rolled once per sit (walker + arrival): personality, tempo, foods, start delay.
@@ -593,15 +595,15 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
       if (walker.bornAt !== undefined && now < walker.bornAt + 400) {
         body = `<g style="animation:fi 400ms ease-out ${ms(walker.bornAt - now)} both">${body}</g>`
       }
-      layer.push({ y: pose.y, svg: `<g${style}>${body}</g>` })
+      layer.push({ y: pose.y, svg: vector === undefined ? `<g${style}>${body}</g>` : occlusion.wrap(`<g${style}>${body}</g>`, pose.y, TABLE_SEATS[spot]?.table, [pointOf(spot)[0] - 18, pointOf(spot)[0] + 18]) })
       if (pose.snack !== undefined && pose.snack !== '') {
         let bite = pose.snack
         if (hasWalk && now < walker.arriveAt + POSE_MS) bite = `<g style="animation:fi ${POSE_MS}ms linear ${ms(walker.arriveAt - now)} both">${bite}</g>`
         if (walker.bornAt !== undefined && now < walker.bornAt + 400) bite = `<g style="animation:fi 400ms ease-out ${ms(walker.bornAt - now)} both">${bite}</g>`
-        layer.push({ y: pose.y, svg: `<g${style}>${bite}</g>` })
+        layer.push({ y: pose.y, svg: vector === undefined ? `<g${style}>${bite}</g>` : occlusion.wrap(`<g${style}>${bite}</g>`, pose.y, TABLE_SEATS[spot]?.table, [pointOf(spot)[0] - 18, pointOf(spot)[0] + 18]) })
       }
       front += showFrom(walker.arriveAt, now, pose.front)
-      over += showFrom(walker.arriveAt, now, pose.over)
+      if (vector === undefined) over += showFrom(walker.arriveAt, now, pose.over)
     }
     if (walker.kind !== 'main' && walker.bornAt !== undefined && now - walker.bornAt < 1600) {
       back += showUntil(walker.bornAt + 1600, now, doorOpen())
@@ -657,7 +659,11 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
   const depths = [...new Set(layer.map(one => one.y))]
 
   for (const one of walks) {
-    layer.push(...byDepth(one.walker, one.svg, depths, now, one.select, opts.snapshot))
+    const vector = vectorOf(opts.characters, one.walker.appearance) !== undefined
+    const track = motionOf(one.walker), xs = track.map(p => p.point[0])
+    const horizontal: readonly [number, number] = [Math.min(...xs) - 18, Math.max(...xs) + 18]
+    const slices = byDepth(one.walker, one.svg, vector ? [...depths, ...occlusion.depths(horizontal)] : depths, now, one.select, opts.snapshot)
+    layer.push(...slices.map(slice => vector ? { ...slice, svg: occlusion.wrap(slice.svg, slice.y, undefined, horizontal, Math.max(...track.map(p => p.point[1])) + 2) } : slice))
   }
   const bodies = layer
     .sort((a, b) => a.y - b.y || (a.order ?? 0) - (b.order ?? 0))
@@ -672,7 +678,7 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ${-TITLE_BAR} ${W} ${H + TITLE_BAR}" preserveAspectRatio="xMidYMin meet" shape-rendering="auto">`,
     // Long loops keep their phase across redraws instead of starting over.
     `<style>${CSS}${MOTION}${vectorMode ? VECTOR_CSS : ''}${nightCss(opts.dark === true, opts.daySeconds)}.cd{animation-delay:-${now % 96_000}ms}${opts.characters === undefined ? '' : OVERRIDE_LIFE_CSS + `.fa,.fb{animation-delay:-${now % 440}ms}`}${opts.compactWalk ? (vectorMode ? '@keyframes compactGait{0%,50%,100%{transform:none}25%,75%{transform:translateY(-.4px)}}' : '@keyframes compactGait{0%,100%{transform:rotate(-1.5deg)}25%,75%{transform:translateY(-.4px)}50%{transform:rotate(1.5deg)}}') + '.compact-gait{animation:compactGait 440ms ease-in-out infinite;transform-origin:0px 0px}@media(prefers-reduced-motion:reduce){.compact-gait{animation:none}}' : ''}${css}${rests.css()}${social.css()}${[...snackPrograms].join('')}</style>`,
-    snackDefinitions(shareSnacks ? sharedVectorSnackDefinitions(DEFS) : DEFS, snacks).replace('</defs>', `${walkDefs}${vectorMode ? snackDefinitions(shareSnacks ? SHARED_VECTOR_SNACK_DEFS : VECTOR_SNACK_DEFS, snacks) : ''}</defs>`),
+    snackDefinitions(shareSnacks ? sharedVectorSnackDefinitions(DEFS) : DEFS, snacks).replace('</defs>', `${walkDefs}${occlusion.defs()}${vectorMode ? snackDefinitions(shareSnacks ? SHARED_VECTOR_SNACK_DEFS : VECTOR_SNACK_DEFS, snacks) : ''}</defs>`),
     `<g data-office-layer="room">${ROOM}</g><g data-office-layer="actors">`,
     back,
     paper(scene, janitor, now, false),

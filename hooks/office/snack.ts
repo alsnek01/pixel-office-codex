@@ -5,12 +5,12 @@ import { snackStages } from './snack-program'
 import { emotes } from './game-feel'
 import type { RestGesture, RestPose } from './rest-motion'
 
-export const snackGesture = (program: SnackProgram, now: number, pose: RestPose = 'kF'): RestGesture => {
+export const snackGesture = (program: SnackProgram, now: number, pose: RestPose = 'kF', showEmotes = true): RestGesture => {
   const { kind } = program
   const wrap = (body: string): string => `<g class="resting sn-${kind}" style="${snackStyle(program, now)}"><g class="snack-body">${body}</g></g>`
   return {
     hasEvents: true,
-    draw: sprite => wrap(sprite + emotes(snackEmotes(kind), pose === 'kS')),
+    draw: sprite => wrap(sprite + (showEmotes ? emotes(snackEmotes(kind), pose === 'kS') : '')),
     props: side => wrap(`<use href="#snack${side ? 'Side' : 'Front'}"/>`),
   }
 }

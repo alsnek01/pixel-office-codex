@@ -83,8 +83,10 @@ const def = (id: string, body: string): string => '<g id="' + id + '">' + body +
 const use = (id: string, x = 0, y = 0): string => '<use href="#' + id + '" x="' + x + '" y="' + y + '"/>'
 const clsPath = (cls: string, d: string): string => '<path class="' + cls + '" d="' + d + '"/>'
 
+const DESK_CHAIR = '<g stroke="#171e23" stroke-width=".6">' + rect(3, 15.4, 10, 5, '#343c41', 2) + line('M8 20.5v1.6m-4 1 4-1 4 1', '#45494b', .7) + ellipse(4, 23, .8, .65, '#131b22') + ellipse(12, 23, .8, .65, '#131b22') + line('M4.5 16.8h7', '#51585a', .45) + '</g>'
+
 const SPRITES = [BUNNY_SPRITES,
-  def('chb', '<g stroke="#171e23" stroke-width=".6">' + rect(3, 15.4, 10, 5, '#343c41', 2) + line('M8 20.5v1.6m-4 1 4-1 4 1', '#45494b', .7) + ellipse(4, 23, .8, .65, '#131b22') + ellipse(12, 23, .8, .65, '#131b22') + line('M4.5 16.8h7', '#51585a', .45) + '</g>'),
+  def('chb', DESK_CHAIR),
   def('bub', path('M2 0h7q2 0 2 2v3q0 2-2 2H5L3 9V7H2Q0 7 0 5V2Q0 0 2 0Z', '#c0bcad', ' stroke="#544c42" stroke-width=".5"')),
   def('book', path('M0 0Q2.5-.8 4 .4Q5.5-.8 8 0v4q-2.6-.5-4 .3Q2.5 3.5 0 4Z', '#aaa38c', ' stroke="#494b48" stroke-width=".5"') + line('M4 .5v3M1 1.2h2m2 0h2M1 2.2h2m2 0h2', '#6d776f', .3)),
   def('mugS', rect(0, 0, 3.4, 3.5, '#b3ac98', .8) + line('M3.4 .8q2-.4 1.5 1.2-.3.9-1.5.6', '#b3ac98', .6) + ellipse(1.7, .4, 1.2, .35, '#493e36')),
@@ -189,6 +191,17 @@ const pendant = (x: number, y: number): string => line('M' + x + ' -12V' + (y - 
   path('M' + (x - 7) + ' ' + y + 'q1-5 7-5t7 5Z', '#4b4841') + ellipse(x, y, 7, 1, '#968366') + ellipse(x, y + .3, 5.6, .5, '#c4a779')
 const pendantGlow = (x: number, y: number): string => ellipse(x, y + 12, 22, 20, 'url(#gh)') + ellipse(x, y + 31, 25, 5, 'url(#gh)')
 
+const SOFA = ellipse(331, 188, 22, 3.2, '#111a20', ' opacity=".6"') + line('M314 184v6m34-6v6', '#968568', .8) +
+    rect(310, 158, 42, 30, '#343e35', 3) + rect(312, 159, 38, 17, 'url(#velvet)', 3.5) +
+    rect(316, 171, 14.6, 8, '#646957', 2.2) + rect(331.4, 171, 14.6, 8, '#5e6453', 2.2) + rect(316, 179, 30, 6, '#4c5546', 1.5) +
+    rect(310.5, 165, 6.5, 22, 'url(#velvet)', 2.2) + rect(345, 165, 6.5, 22, 'url(#velvet)', 2.2) +
+    rect(318, 163, 8, 8, '#94846b', 1.8, ' transform="rotate(-8 322 167)"') + rect(335, 163, 8, 8, '#805f50', 1.8, ' transform="rotate(9 339 167)"')
+
+const WASTE_BIN = rect(252, 150, 9, 10, '#2d3a3f', 1.2) + ellipse(256.5, 151, 4, 1.2, '#16242b') + line('M254 154v4m2-4v4m2-4v4', '#52605e', .35)
+const gx = GLOBE.x, gy = GLOBE.y
+const GLOBE_STAND = ellipse(gx + 6, gy + 25, 7, 1.8, '#111b22', ' opacity=".6"') + ellipse(gx + 6, gy + 24, 5.5, 1.4, 'url(#brass)') + line('M' + (gx + 6) + ' ' + (gy + 13) + 'v10', '#95805c', .8) +
+    ellipse(gx + 6, gy + 6, 8, 7.5, 'none', ' stroke="#968361" stroke-width=".7" transform="rotate(-24 ' + (gx + 6) + ' ' + (gy + 6) + ')"') + ellipse(gx + 6, gy + 6, 6, 6, '#767358')
+
 const room = (): string => {
   let body = rect(0, -TITLE_BAR, W, H + TITLE_BAR, '#171e26') + rect(0, WALL_BOTTOM, W, H - WALL_BOTTOM, 'url(#floor)') +
     rect(5, WALL_BOTTOM, W - 10, H - WALL_BOTTOM, 'url(#marble)') + rect(5, WALL_BOTTOM, W - 10, H - WALL_BOTTOM, 'url(#floorSheen)') + rect(0, -TITLE_BAR, W, WALL_BOTTOM + TITLE_BAR, 'url(#wall)') +
@@ -238,22 +251,35 @@ const room = (): string => {
     line('M299.5 24v8M299.5 40v11', '#a79a80', .6) + rect(306, 46, 5, 6, '#8e9386', .3) + line('M307 48h3m-3 1.2h2', '#576761', .35) +
     rect(329, 2, 4, 2, '#343d40', .2) + rect(312, 4, 38, 24, '#111d24', 1.5) + rect(313, 5, 36, 22, '#3a4547', 1)
   for (const desk of DESKS) body += deskAt(desk.left, desk.top, desk.decor)
-  body += rect(252, 150, 9, 10, '#2d3a3f', 1.2) + ellipse(256.5, 151, 4, 1.2, '#16242b') + line('M254 154v4m2-4v4m2-4v4', '#52605e', .35)
+  body += WASTE_BIN
   body += plantAt(46, 88) + plantAt(284, 108) + plantAt(372, 154)
   for (const seat of Object.values(TABLE_SEATS)) body += chairAt(seat)
   body += TABLE
-  body += ellipse(331, 188, 22, 3.2, '#111a20', ' opacity=".6"') + line('M314 184v6m34-6v6', '#968568', .8) +
-    rect(310, 158, 42, 30, '#343e35', 3) + rect(312, 159, 38, 17, 'url(#velvet)', 3.5) +
-    rect(316, 171, 14.6, 8, '#646957', 2.2) + rect(331.4, 171, 14.6, 8, '#5e6453', 2.2) + rect(316, 179, 30, 6, '#4c5546', 1.5) +
-    rect(310.5, 165, 6.5, 22, 'url(#velvet)', 2.2) + rect(345, 165, 6.5, 22, 'url(#velvet)', 2.2) +
-    rect(318, 163, 8, 8, '#94846b', 1.8, ' transform="rotate(-8 322 167)"') + rect(335, 163, 8, 8, '#805f50', 1.8, ' transform="rotate(9 339 167)"')
-  const gx = GLOBE.x, gy = GLOBE.y
-  body += ellipse(gx + 6, gy + 25, 7, 1.8, '#111b22', ' opacity=".6"') + ellipse(gx + 6, gy + 24, 5.5, 1.4, 'url(#brass)') + line('M' + (gx + 6) + ' ' + (gy + 13) + 'v10', '#95805c', .8) +
-    ellipse(gx + 6, gy + 6, 8, 7.5, 'none', ' stroke="#968361" stroke-width=".7" transform="rotate(-24 ' + (gx + 6) + ' ' + (gy + 6) + ')"') + ellipse(gx + 6, gy + 6, 6, 6, '#767358')
+  body += SOFA
+  body += GLOBE_STAND
   body += pendant(29, 12) + pendant(252, 14) + pendant(337, 78) + pendantGlow(29, 12) + pendantGlow(337, 78)
   return body
 }
 export const ROOM = room()
+
+const opaqueSilhouette = (svg: string): string => svg.replace(/<(?:ellipse|path|rect)\b[^>]* opacity="[^"]+"[^>]*\/>/g, '').replace(/(fill|stroke)="(?!none)[^"]+"/g, '$1="#000"')
+export const VECTOR_OCCLUDER_DEFS: Readonly<Record<string, string>> = Object.fromEntries(Object.entries({
+  voDesk: deskShape(0, 0, 16), voDeskChair: DESK_CHAIR, voPlant: plantShape(0, 0), voCafeChair: CAFE_CHAIR,
+}).map(([id, svg]) => [id, def(id, opaqueSilhouette(svg))]))
+
+/** Exact furniture silhouettes for vector-only occlusion, in room coordinates. */
+export const VECTOR_OCCLUDERS = [
+  ...DESKS.map(d => ({ y: d.top + 13, top: d.top - 14, left: d.left - 2, right: d.left + 34, svg: use('voDesk', d.left, d.top) + deskDecor(d.left, d.top, d.decor) })),
+  ...DESKS.map(d => ({ y: d.top + 27, top: d.top + 21, left: d.cx - 6, right: d.cx + 6, svg: use('voDeskChair', d.cx - 8, d.top + 6) })),
+  ...[[46, 88], [284, 108], [372, 154]].map(([x, y]) => ({ y: y!, top: y! - 44, left: x! - 13, right: x! + 13, svg: use('voPlant', x!, y!) })),
+  ...Object.values(TABLE_SEATS).map(seat => ({ y: seat.y, top: seat.y - 15, left: seat.x - 8, right: seat.x + 8, svg: atSeat(seat, use('voCafeChair')) })),
+  ...KITCHEN_TABLES.map((t, i) => ({ y: t.y + 12, top: t.y - t.ry - 1, left: t.x - t.rx - 1, right: t.x + t.rx + 1, table: i, svg: ellipse(t.x, t.y + 12, 5, 1.8, '#000') + line('M' + t.x + ' ' + (t.y + 3) + 'v9', '#000', 2) + ellipse(t.x, t.y + 2, t.rx + .5, t.ry + .5, '#000') + ellipse(t.x, t.y, t.rx, t.ry, '#000') })),
+  { y: 160, top: 149, left: 251, right: 262, svg: WASTE_BIN },
+  { y: GLOBE.y + 25, top: GLOBE.y - 3, left: GLOBE.x - 3, right: GLOBE.x + 15, svg: GLOBE_STAND },
+  { y: 158, top: 157, left: 309, right: 353, svg: SOFA },
+  { y: 188, top: 164, left: 310, right: 352, svg: rect(316, 179, 30, 6, '#000', 1.5) + rect(310.5, 165, 6.5, 22, '#000', 2.2) + rect(345, 165, 6.5, 22, '#000', 2.2) },
+].map(o => ({ ...o, svg: opaqueSilhouette(o.svg) }))
+
 
 /** Knee overlays share their sitter's depth, below the next chair's face. */
 export const atTable = (seat: TableSeat, snack = false, rest?: RestGesture): { body: string; front: string; snack: string } => {

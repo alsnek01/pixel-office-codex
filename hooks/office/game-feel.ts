@@ -50,13 +50,13 @@ export const settleSprite = (body: string, walker: OfficeWalker, now: number): s
   if (now >= walker.arriveAt + 520 || walker.departAt === walker.arriveAt) return body
   return `<g class="feel-motion" style="transform-origin:8px 21px;animation:sitPlop 520ms ${walker.arriveAt - now}ms both">${body}</g>`
 }
-export const departureFeel = (body: string, walker: OfficeWalker, now: number, complete: boolean, called: boolean): string => {
+export const departureFeel = (body: string, walker: OfficeWalker, now: number, complete: boolean, called: boolean, showEmotes = true): string => {
   const seed = hashOf(walker.id), delay = walker.departAt - now
   if (complete) body = `<g style="animation:afterStand 380ms ${delay}ms steps(1,end) both">${body}</g><g style="animation:standPose 380ms ${delay}ms steps(1,end) both"><use href="#fS" x="-8" y="-21"/></g>`
   const start = `<g class="feel-motion" style="animation:standDip 380ms ${delay}ms both">${body}</g>`
   const bob = `<g class="feel-motion" style="animation:walkBob 440ms ${-((now + seed) % 440)}ms infinite">${start}</g>`
   const face = complete ? `--departure-delay:${delay}ms;` + expressionStyle('standEvent', '1400ms var(--departure-delay) both') : ''
-  const bubble = called ? `<g transform="translate(7 -24) scale(.7)"><g class="emote" style="animation:workCallcall 1400ms ${delay}ms both"><use href="#emote-call"/></g></g>` : ''
+  const bubble = called && showEmotes ? `<g transform="translate(7 -24) scale(.7)"><g class="emote" style="animation:workCallcall 1400ms ${delay}ms both"><use href="#emote-call"/></g></g>` : ''
   const dust = called ? `<g class="work-dust" style="animation:dustPuff 500ms ${delay + 100}ms both"><use href="#workDust"/></g>` : ''
   return `<g class="standing-event" style="${face}">${bob}${bubble}${dust}</g>`
 }

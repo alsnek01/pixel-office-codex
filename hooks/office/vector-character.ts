@@ -181,7 +181,7 @@ const mouthAnchor = (root: Node): readonly [number, number] => {
     SHEET.top + (Math.min(...points.map(p => p[1])) + Math.max(...points.map(p => p[1]))) / 32]
 }
 
-const animateParts = (root: Node): Node => {
+const animateParts = (root: Node, pose: SheetPose): Node => {
   const parts = new Map<string, Node>()
   const collect = (node: Node): void => { if (node.attrs.id) parts.set(node.attrs.id, node); node.children.forEach(collect) }
   collect(root)
@@ -189,6 +189,7 @@ const animateParts = (root: Node): Node => {
   const part = (node: Node): Node => group({ class: 'vp-' + node.attrs.id }, [plain(node)])
   const visit = (node: Node): Node[] => {
     const id = node.attrs.id
+    if (pose === 'kB' && (id === 'arm-l' || id === 'arm-r')) return []
     if (id && node.children.length === 0) return []
     if (id && OPTIONAL_HIDDEN.has(id)) return []
     if (id === 'eyes-open') {
@@ -202,6 +203,8 @@ const animateParts = (root: Node): Node => {
         [group({ class: 'vp-mouth-shut' }, [part(node)]), group({ class: 'vp-mouth-beat' }, [part(open)])] : [group({ class: 'vp-mouth-scale' }, [part(node)])])]),
         group({ class: 'snack-happy' }, [part(smile ?? node)])]
     }
+    // Share the intact head between the rest and chew gates; never crop the neck.
+    if (id === 'head' && (pose === 'kF' || pose === 'kS' || pose === 'fS')) return [group({ class: 'chew-rest' }, [part(node)]), group({ class: 'chew-gate' }, [group({ class: 'vp-face-puff' }, [part(node)])])]
     if (id === 'cheeks') return [group({ class: 'chew-rest' }, [part(node)]), group({ class: 'chew-gate' }, [group({ class: 'vp-puff' }, [part(node)])])]
     const attrs = { ...node.attrs }; delete attrs.id
     if (id) attrs.class = 'vp-' + id
@@ -279,7 +282,7 @@ export const readVectorCharacter = (source: string): VectorCharacter => {
     const mouth = mouthAnchor(node)
     optimize(node, { fill: 'black', stroke: 'none', 'stroke-width': '1', 'stroke-linecap': 'butt', 'stroke-linejoin': 'miter', 'stroke-miterlimit': '4', 'fill-rule': 'nonzero', 'fill-opacity': '1', 'stroke-opacity': '1' })
     const geometryAfter = vectorDefinitions([{ id: 'cs0' + POSES[i], pose: { tree: node, before, geometryAfter: 0, after: 0, mouth } }]).length
-    return { tree: animateParts(node), before, geometryAfter, after: 0, mouth }
+    return { tree: animateParts(node, POSES[i]!), before, geometryAfter, after: 0, mouth }
   })
   for (const [i, pose] of poses.entries()) pose.after = vectorDefinitions([{ id: 'cs0' + POSES[i], pose }]).length
   return { poses }
