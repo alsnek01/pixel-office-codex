@@ -1,7 +1,7 @@
 import type { OfficeWalker } from '../../types'
 import type { RestGesture, RestPose } from './rest-motion'
 import type { SnackProgram } from './snack-program'
-import { CHEW_PULSE_MS, snackCss } from './snack-program'
+import { CHEW_PULSE_MS } from './snack-program'
 import { SNACK_DEFS, snackGesture } from './snack'
 import { hashOf } from './pixel'
 
@@ -25,9 +25,7 @@ export const VECTOR_CSS = [
 /** Derive the bite dip from the existing personality keyframes, in room units. */
 export const vectorSnackCss = (program: SnackProgram): string => {
   const name = 'sn' + program.kind
-  const head = snackCss(program.kind).match(new RegExp(`@keyframes ${name}Head\\{(?:[^{}]*\\{[^{}]*\\})+\\}`))?.[0] ?? ''
-  return head.replace(name + 'Head', name + 'VectorHead').replaceAll('translate(2px,4px) rotate(2deg)', 'translate(.12px,.25px)') +
-    `.vp-rest.sn-${program.kind}{--vp-head:${name}VectorHead var(--snack-clock)}`
+  return `.vp-rest.sn-${program.kind}{--snack-dip:translate(.12px,.25px);--vp-head:${name}Head var(--snack-clock)}`
 }
 
 export const vectorBlinkStyle = (walker: OfficeWalker, now: number): string => {

@@ -46,7 +46,7 @@ test('generic vector parses every pose, maps feet exactly, and emits only refere
   expect(VECTOR_CSS.includes('620ms') && VECTOR_CSS.includes('transform-box:fill-box')).toBe(true)
   expect(VECTOR_SNACK_DEFS.includes('snackPaws')).toBe(false)
   const dip = vectorSnackCss(snackProgram('main', 0))
-  expect(dip.includes('VectorHead') && !dip.includes('rotate') && !dip.includes('skew')).toBe(true)
+  expect(dip.includes('--snack-dip:translate(.12px,.25px)') && !dip.includes('@keyframes') && !dip.includes('rotate') && !dip.includes('skew')).toBe(true)
 })
 
 for (const bad of ['script', 'style', 'foreignObject', 'image', 'text', 'filter', 'mask', 'linearGradient', 'radialGradient', 'use', 'animate', 'set', 'a']) {
@@ -103,9 +103,11 @@ for (const mode of ['svg-wins', 'bad-svg', 'unreadable-svg', 'bad-only', 'oversi
   if (mode === 'linked') expect(reads.length).toBe(0)
 })
 
-test('many vector scenes always use one fixed-quality SVG below 122000 characters', () => {
-  const sheet = sheetOf(10)
-  for (let n = 1; n <= 10; n += 1) for (const walking of [false, true]) {
+const budgetTestSheet = sheetOf(10)
+// Keep all 160 clock samples, with a separate timeout and failure label per size.
+for (let n = 1; n <= 10; n += 1) test('vector scenes use one fixed-quality SVG below 122000 characters: ' + n, () => {
+  const sheet = budgetTestSheet
+  for (const walking of [false, true]) {
     const scene = sceneOf(n, walking)
     for (const now of [0, 1001, 3500, 6999, 7000, 7520, 35000, 80000]) {
       const layers = renderOfficeLayers(scene, now, { characters: sheet, daySeconds: 43200 })

@@ -1,6 +1,7 @@
 export * from './snack-program'
 import { snackStyle, snackEmotes } from './snack-program'
 import type { SnackProgram } from './snack-program'
+import { snackStages } from './snack-program'
 import { emotes } from './game-feel'
 import type { RestGesture, RestPose } from './rest-motion'
 
@@ -12,6 +13,44 @@ export const snackGesture = (program: SnackProgram, now: number, pose: RestPose 
     draw: sprite => wrap(sprite + emotes(snackEmotes(kind), pose === 'kS')),
     props: side => wrap(`<use href="#snack${side ? 'Side' : 'Front'}"/>`),
   }
+}
+
+/** Keep every food reachable over the complete four-cycle program, including
+ * future bites, but omit branches no sitter can ever display. */
+const snackDefCache = new Map<string, Map<string, string>>()
+export const snackDefinitions = (defs: string, programs: readonly SnackProgram[]): string => {
+  const carrot = programs.some(p => p.kind !== 'dieting' && p.foods !== 15)
+  const cake = programs.some(p => p.kind !== 'dieting' && p.foods !== 0)
+  const cookie = programs.some(p => p.kind === 'dieting')
+  const stages = new Set(programs.flatMap(p => snackStages(p.kind).flatMap((windows, i) => windows.length ? [i] : [])))
+  const unused = new Set([
+    ...(!carrot ? ['food-carrot'] : []), ...(!cake ? ['food-cake'] : []),
+    ...(!cookie ? ['cookie-only'] : []), ...(!carrot && !cake ? ['carrot-only'] : []),
+    ...Array.from({ length: 6 }, (_, i) => i).filter(i => !stages.has(i)).map(i => 'bite' + i),
+  ])
+  if (unused.size === 0) return defs
+  const key = [...unused].join(','), source = defs
+  let variants = snackDefCache.get(source)
+  const cached = variants?.get(key)
+  if (cached !== undefined) return cached
+  const cuts: [number, number][] = []
+  let until = 0
+  for (const match of defs.matchAll(/<g\b[^>]*class="([^"]+)"[^>]*>/g)) {
+    if (match.index < until || !match[1]!.split(' ').some(cls => unused.has(cls))) continue
+    let depth = 1
+    for (const tag of defs.slice(match.index + match[0].length).matchAll(/<\/?g\b[^>]*>/g)) {
+      depth += tag[0].startsWith('</') ? -1 : tag[0].endsWith('/>') ? 0 : 1
+      if (depth === 0) { until = match.index + match[0].length + tag.index + tag[0].length; cuts.push([match.index, until]); break }
+    }
+  }
+  for (const [start, end] of cuts.reverse()) defs = defs.slice(0, start) + defs.slice(end)
+  if (variants === undefined) {
+    if (snackDefCache.size >= 4) snackDefCache.delete(snackDefCache.keys().next().value!)
+    variants = new Map(); snackDefCache.set(source, variants)
+  }
+  if (variants.size >= 128) variants.delete(variants.keys().next().value!)
+  variants.set(key, defs)
+  return defs
 }
 
 // Shared local snack artwork (16 x 21 room units).

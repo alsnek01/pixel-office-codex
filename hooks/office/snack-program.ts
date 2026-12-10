@@ -76,15 +76,23 @@ export const snackStages = (kind: SnackPersonality): EventWindow[][] => {
   return stages
 }
 /** Compile only the personalities used in this scene; geometry and fast loops remain shared. */
+const snackCssCache = new Map<SnackPersonality, string>()
 export const snackCss = (kind: SnackPersonality): string => {
+  const cached = snackCssCache.get(kind)
+  if (cached !== undefined) return cached
   const { span, start, finish, bites, second } = SNACK_PLANS[kind], name = 'sn' + kind
   const p = (at: number): string => percent(at, span)
   const active: EventWindow[] = second === undefined ? [[start, finish]] : [[start, 18_300], [second, finish]]
   let css = opacityFrames(name + 'Time', span, active) + opacityFrames(name + 'Away', span, active, true) +
     opacityFrames(name + 'Chewing', span, chewWindows(kind)) + opacityFrames(name + 'Still', span, chewWindows(kind), true) + expressionFrames(name, span, snackHappyWindows(kind))
   const stages = snackStages(kind)
-  stages.forEach((windows, i) => { css += opacityFrames(name + 'Bite' + i, span, windows) })
-  css += `@keyframes ${name}Head{0%,100%{transform:none}` + bites.map(at => `${p(at - 190)}{transform:none}${p(at)},${p(at + 340)}{transform:translate(2px,4px) rotate(2deg)}${p(at + HEAD_DIP_MS - 190)}{transform:none}`).join('') + '}'
+  // Every stage follows the same clock. Each silhouette enables just its own
+  // opacity variable, instead of carrying six copies of the timeline.
+  const stageStops = new Map<number, number>([[0, -1], [span, -1]])
+  stages.forEach((windows, i) => windows.forEach(([start, end]) => { stageStops.set(start, i); if (!stageStops.has(end)) stageStops.set(end, -1) }))
+  css += `@keyframes ${name}Bites{` + [...stageStops].sort(([a], [b]) => a - b)
+    .map(([at, stage]) => `${p(at)}{opacity:${stage < 0 ? '0' : `var(--sn${stage},0)`}}`).join('') + '}'
+  css += `@keyframes ${name}Head{0%,100%{transform:none}` + bites.map(at => `${p(at - 190)}{transform:none}${p(at)},${p(at + 340)}{transform:var(--snack-dip,translate(2px,4px) rotate(2deg))}${p(at + HEAD_DIP_MS - 190)}{transform:none}`).join('') + '}'
   css += `@keyframes ${name}Crumb{0%,100%{opacity:0;transform:none}` + bites.map(at => `${p(at - 1)}{opacity:0;transform:none}${p(at)}{opacity:.9;transform:none}${p(at + CRUMB_MS)}{opacity:0;transform:translate(var(--crumb-x,-1.7px),2.5px) rotate(35deg)}`).join('') + '}'
   css += `@keyframes ${name}Lift{0%,100%{transform:none}` + bites.map((at, i) => {
     const lift = kind === 'shy' ? 'translate(-.7px,-2.5px)' : `translate(${-0.3 - (i % 3) * .55}px,${-.4 - (i % 3) * .8}px)`
@@ -100,10 +108,12 @@ export const snackCss = (kind: SnackPersonality): string => {
   if (kind === 'dieting') css += `@keyframes snackHesitate{0%,${p(11_000)},${p(25_000)},${p(32_350)},${p(33_850)},100%{transform:none}${p(6000)},${p(9000)},${p(20_000)},${p(23_000)},${p(32_880)},${p(33_500)}{transform:translate(-.5px,-3.2px)}${p(13_000)},${p(17_000)}{transform:translate(1px,1.4px)}}`
   const clock = 'var(--snack-clock)', stepped = clock + ' steps(1,end)'
   css += emoteFrames(name, span, snackEmotes(kind))
-  css += `.sn-${kind}{--snack-clock:var(--snack-span,${span}ms) var(--snack-delay) infinite;--snack-time:${name}Time ${stepped};--snack-away:${name}Away ${stepped};--chew-gate:${name}Chewing ${stepped};--chew-rest:${name}Still ${stepped};--snack-head:${name}Head ${clock};--snack-lift:${name}Lift ${clock};--snack-crumb:${name}Crumb ${clock};--snack-body:${name}Body ${clock};--snack-paws:${name}Away ${stepped};${expressionStyle(name, clock)};${emoteStyle(name, clock, snackEmotes(kind))};` + stages.map((_, i) => `--bite${i}:${name}Bite${i} ${stepped};`).join('') +
+  css += `.sn-${kind}{--snack-clock:var(--snack-span,${span}ms) var(--snack-delay) infinite;--snack-time:${name}Time ${stepped};--snack-away:${name}Away ${stepped};--chew-gate:${name}Chewing ${stepped};--chew-rest:${name}Still ${stepped};--snack-head:${name}Head ${clock};--snack-lift:${name}Lift ${clock};--snack-crumb:${name}Crumb ${clock};--snack-body:${name}Body ${clock};--snack-paws:${name}Away ${stepped};${expressionStyle(name, clock)};${emoteStyle(name, clock, snackEmotes(kind))};` +
+    `--snack-bites:${name}Bites ${stepped};` +
     (kind === 'calm' ? '--cheek-x:1.08;--cheek-y:1.18;--mouth-y:1.4;' : '') +
     (kind === 'dieting' ? '--cookie-display:inline;--carrot-display:none;--snack-lift:snackHesitate var(--snack-clock);' : '') +
     (kind === 'clumsy' ? '--snack-object:snackDrop var(--snack-clock);' : '') + '}'
+  snackCssCache.set(kind, css)
   return css
 }
 export const SNACK_CSS = [
@@ -114,7 +124,7 @@ export const SNACK_CSS = [
   `.resting{--chew:snackChew ${CHEW_PULSE_MS}ms var(--fast-delay) infinite;--snack-mouth:snackMouth ${CHEW_PULSE_MS}ms var(--fast-delay) infinite}`,
   '.chew-rest{animation:var(--chew-rest,none)}.chew-gate{opacity:0;animation:var(--chew-gate,none)}',
   '.snack{opacity:0;animation:var(--snack-time,none)}.snack-grip{animation:var(--snack-lift,none)}.snack-away{animation:var(--snack-away,none)}.snack-body{transform-origin:8px 21px;animation:var(--snack-body,none)}',
-  '.snack-stage{opacity:0}' + Array.from({ length: 6 }, (_, i) => `.bite${i}{animation:var(--bite${i},none)}`).join(''),
+  '.snack-stage{opacity:0;animation:var(--snack-bites,none)}' + Array.from({ length: 6 }, (_, i) => `.bite${i}{--sn${i}:1}`).join(''),
   '.crumbs{opacity:0;animation:var(--snack-crumb,none)}.crumb-right{--crumb-x:1.7px}.snack-happy{opacity:0;animation:var(--snack-happy,none)}',
   `.food-carrot{animation:var(--food-carrot,none) calc(var(--snack-span) * ${SNACK_FOOD_CYCLES}) var(--food-delay) infinite steps(1,end)}.food-cake{opacity:0;animation:var(--food-cake,none) calc(var(--snack-span) * ${SNACK_FOOD_CYCLES}) var(--food-delay) infinite steps(1,end)}`,
   '.cookie-only{display:var(--cookie-display,none)}.carrot-only{display:var(--carrot-display,inline)}.snack-object{animation:var(--snack-object,none)}',

@@ -285,16 +285,33 @@ export const readVectorCharacter = (source: string): VectorCharacter => {
   return { poses }
 }
 
+// Parsed pose trees are immutable after preparation; planning reuses them across
+// many scene-clock samples. Do not sort and serialize their attributes per sample.
+const vectorKeys = new WeakMap<Node, string>()
+
 /** Share exact subtrees (including mirrored halves) and paths across only used poses. */
 export const vectorDefinitions = (used: readonly { id: string; pose: VectorPose }[]): string => {
-  const counts = new Map<string, number>(), cache = new Map<Node, string>()
-  const keyOf = (n: Node): string => { let key = cache.get(n); if (key === undefined) { key = serialize(n, n.children.map(keyOf).join('')); cache.set(n, key) } return key }
+  const counts = new Map<string, number>(), cache = vectorKeys
+  const keyOf = (n: Node): string => { let key = cache.get(n); if (key === undefined) { key = serialize({ ...n, attrs: Object.fromEntries(Object.entries(n.attrs).sort(([a], [b]) => a.localeCompare(b))) }, n.children.map(keyOf).join('')); cache.set(n, key) } return key }
   const count = (n: Node): void => { const key = keyOf(n); counts.set(key, (counts.get(key) ?? 0) + 1); n.children.forEach(count) }
   used.forEach(({ pose }) => count(pose.tree))
+  // A shared parent is emitted once. Its children must not be counted once
+  // per original pose too, otherwise single-use parts gain redundant wrappers.
+  const references = new Map<string, number>(), expanded = new Set<string>()
+  const reference = (node: Node): void => {
+    const key = keyOf(node)
+    references.set(key, (references.get(key) ?? 0) + 1)
+    if ((counts.get(key) ?? 0) > 1 && key.length > 90) {
+      if (expanded.has(key)) return
+      expanded.add(key)
+    }
+    node.children.forEach(reference)
+  }
+  used.forEach(({ pose }) => reference(pose.tree))
   const aliases = new Map<string, string>(), defs: string[] = []
   const emit = (node: Node): string => {
     const key = keyOf(node)
-    if ((counts.get(key) ?? 0) > 1 && key.length > 90) {
+    if ((references.get(key) ?? 0) > 1 && key.length > 90) {
       let id = aliases.get(key)
       if (!id) { id = 'vp' + aliases.size; aliases.set(key, id); defs.push(serialize({ ...node, attrs: { id, ...node.attrs } }, node.children.map(emit).join(''))) }
       return `<use href="#${id}"/>`

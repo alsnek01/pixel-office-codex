@@ -1,6 +1,33 @@
 // Lossless frame packing: keep only referenced definitions and visible cast
 // branches, then share repeated inline styles. No geometry is simplified.
+const motionRules = new Map<string, string>()
+
+/** Group equal stops without changing offsets or interpolation. Duplicate offsets
+ * retain their source order because CSS cascades declarations at those stops. */
+export const compactMotionCss = (css: string): string => css.replace(
+  /@keyframes ([\w-]+)\{((?:[^{}]+\{[^{}]*\})+)\}/g,
+  (rule: string, name: string, body: string) => {
+    const cached = motionRules.get(rule)
+    if (cached !== undefined) return cached
+    const stops = [...body.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    const offsets = stops.flatMap(stop => (stop[1] ?? '').split(',').map(offset => offset === 'from' ? 0 : offset === 'to' ? 100 : Number.parseFloat(offset)))
+    if (new Set(offsets).size !== offsets.length) return rule
+    const groups = new Map<string, string[]>()
+    for (const stop of stops) {
+      const value = stop[2] ?? '', keys = groups.get(value) ?? []
+      keys.push(stop[1] ?? '')
+      groups.set(value, keys)
+    }
+    const packed = `@keyframes ${name}{${[...groups].map(([value, keys]) => `${keys.join(',')}{${value}}`).join('')}}`
+    // Bound dynamic walking clocks; static personality rules are reused often.
+    if (motionRules.size >= 512) motionRules.delete(motionRules.keys().next().value!)
+    motionRules.set(rule, packed)
+    return packed
+  },
+)
+
 export const compactSvg = (svg: string, casts: ReadonlySet<string>): string => {
+  svg = svg.replace(/<style>([\s\S]*?)<\/style>/g, (_rule, css: string) => `<style>${compactMotionCss(css)}</style>`)
   const branch = /<g style="display:var\(--c-([\w-]+),none\)">/g
   const cuts: [number, number][] = []
   for (const match of svg.matchAll(branch)) {

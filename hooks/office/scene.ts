@@ -34,7 +34,8 @@ import { text, textWidth } from './pixel'
 import { destOf, placeOf } from './world'
 import { motionOf, POSE_MS, poseOffset } from './motion'
 import type { MovingWalker } from './motion'
-import { foodCss, snackCss, snackGesture, snackProgram } from './snack'
+import { foodCss, snackCss, snackDefinitions, snackGesture, snackProgram } from './snack'
+import type { SnackProgram } from './snack'
 import { DEFAULT_REST, restFrame } from './rest-motion'
 
 const CUSTOM_REST_MOTIONS = false
@@ -529,6 +530,7 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
   const rests = restFrame()
   const social = socialFrame(scene.walkers, now)
   const snackPrograms = new Set<string>()
+  const snacks: SnackProgram[] = []
   const people = scene.walkers.filter(walker => walker.kind !== 'janitor')
   const janitor = scene.walkers.find(walker => walker.kind === 'janitor')
   const layer: Layered[] = []
@@ -559,7 +561,7 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
     const solo = vector !== undefined && resting ? vectorSnackGesture(program, now, seatPose, vector.poses[POSES.indexOf(seatPose)]!.mouth)
       : gesture ? rests.gesture(walker, now, CUSTOM_REST_MOTIONS || opts.customRestMotions === true ? opts.castConfig?.motions.get(cast) ?? DEFAULT_REST : [], seatPose)
       : snacking ? snackGesture(program, now, seatPose) : undefined
-    if (snacking) { snackPrograms.add(snackCss(program.kind)); snackPrograms.add(foodCss(program.foods)); if (vector !== undefined) snackPrograms.add(vectorSnackCss(program)) }
+    if (snacking) { snacks.push(program); snackPrograms.add(snackCss(program.kind)); snackPrograms.add(foodCss(program.foods)); if (vector !== undefined) snackPrograms.add(vectorSnackCss(program)) }
     const rest = resting ? social.wrap(walker, solo) : undefined
     const settledRest = rest === undefined ? undefined : { ...rest, draw: (sprite: string) => settleSprite(rest.draw(sprite), walker, now), props: (side: boolean) => settleSprite(gesture ? lifeEnvelope(rest.props(side), walker, now, seatPose === 'kS') : rest.props(side), walker, now) }
     const pose = poseOf(walker, false, settledRest)
@@ -662,7 +664,7 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ${-TITLE_BAR} ${W} ${H + TITLE_BAR}" preserveAspectRatio="xMidYMin meet" shape-rendering="auto">`,
     // Long loops keep their phase across redraws instead of starting over.
     `<style>${CSS}${MOTION}${vectorMode ? VECTOR_CSS : ''}${nightCss(opts.dark === true, opts.daySeconds)}.cd{animation-delay:-${now % 96_000}ms}${opts.characters === undefined ? '' : OVERRIDE_LIFE_CSS + `.fa,.fb{animation-delay:-${now % 440}ms}`}${opts.compactWalk ? (vectorMode ? '@keyframes compactGait{0%,50%,100%{transform:none}25%,75%{transform:translateY(-.4px)}}' : '@keyframes compactGait{0%,100%{transform:rotate(-1.5deg)}25%,75%{transform:translateY(-.4px)}50%{transform:rotate(1.5deg)}}') + '.compact-gait{animation:compactGait 440ms ease-in-out infinite;transform-origin:0px 0px}@media(prefers-reduced-motion:reduce){.compact-gait{animation:none}}' : ''}${css}${rests.css()}${social.css()}${[...snackPrograms].join('')}</style>`,
-    DEFS.replace('</defs>', `${walkDefs}${vectorMode ? VECTOR_SNACK_DEFS : ''}</defs>`),
+    snackDefinitions(DEFS, snacks).replace('</defs>', `${walkDefs}${vectorMode ? snackDefinitions(VECTOR_SNACK_DEFS, snacks) : ''}</defs>`),
     `<g data-office-layer="room">${ROOM}</g><g data-office-layer="actors">`,
     back,
     paper(scene, janitor, now, false),
