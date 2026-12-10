@@ -2,6 +2,10 @@
 
 Each version is a git tag (`vX.Y.Z`) and a GitHub release. Pin the one you have reviewed.
 
+## 0.13.4 — 2026-12-10
+
+- 소파에 앉은 벡터 캐릭터가 소파 앞판·팔걸이에 가려지던 문제 수정 (지나갈 때 가림은 유지).
+
 ## 0.13.3 — 2026-12-10
 
 - 벡터 캐릭터 간식: 씹는 박자에 맞춰 얼굴이 살짝 빵빵해짐 (입 오물오물·볼 홍조 유지).

@@ -595,12 +595,12 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
       if (walker.bornAt !== undefined && now < walker.bornAt + 400) {
         body = `<g style="animation:fi 400ms ease-out ${ms(walker.bornAt - now)} both">${body}</g>`
       }
-      layer.push({ y: pose.y, svg: vector === undefined ? `<g${style}>${body}</g>` : occlusion.wrap(`<g${style}>${body}</g>`, pose.y, TABLE_SEATS[spot]?.table, [pointOf(spot)[0] - 18, pointOf(spot)[0] + 18]) })
+      layer.push({ y: pose.y, svg: vector === undefined ? `<g${style}>${body}</g>` : occlusion.wrap(`<g${style}>${body}</g>`, pose.y, (SOFA_SEATS[spot] !== undefined ? 'sofa' : TABLE_SEATS[spot]?.table), [pointOf(spot)[0] - 18, pointOf(spot)[0] + 18]) })
       if (pose.snack !== undefined && pose.snack !== '') {
         let bite = pose.snack
         if (hasWalk && now < walker.arriveAt + POSE_MS) bite = `<g style="animation:fi ${POSE_MS}ms linear ${ms(walker.arriveAt - now)} both">${bite}</g>`
         if (walker.bornAt !== undefined && now < walker.bornAt + 400) bite = `<g style="animation:fi 400ms ease-out ${ms(walker.bornAt - now)} both">${bite}</g>`
-        layer.push({ y: pose.y, svg: vector === undefined ? `<g${style}>${bite}</g>` : occlusion.wrap(`<g${style}>${bite}</g>`, pose.y, TABLE_SEATS[spot]?.table, [pointOf(spot)[0] - 18, pointOf(spot)[0] + 18]) })
+        layer.push({ y: pose.y, svg: vector === undefined ? `<g${style}>${bite}</g>` : occlusion.wrap(`<g${style}>${bite}</g>`, pose.y, (SOFA_SEATS[spot] !== undefined ? 'sofa' : TABLE_SEATS[spot]?.table), [pointOf(spot)[0] - 18, pointOf(spot)[0] + 18]) })
       }
       front += showFrom(walker.arriveAt, now, pose.front)
       if (vector === undefined) over += showFrom(walker.arriveAt, now, pose.over)

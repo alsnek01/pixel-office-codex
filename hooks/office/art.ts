@@ -276,8 +276,8 @@ export const VECTOR_OCCLUDERS = [
   ...KITCHEN_TABLES.map((t, i) => ({ y: t.y + 12, top: t.y - t.ry - 1, left: t.x - t.rx - 1, right: t.x + t.rx + 1, table: i, svg: ellipse(t.x, t.y + 12, 5, 1.8, '#000') + line('M' + t.x + ' ' + (t.y + 3) + 'v9', '#000', 2) + ellipse(t.x, t.y + 2, t.rx + .5, t.ry + .5, '#000') + ellipse(t.x, t.y, t.rx, t.ry, '#000') })),
   { y: 160, top: 149, left: 251, right: 262, svg: WASTE_BIN },
   { y: GLOBE.y + 25, top: GLOBE.y - 3, left: GLOBE.x - 3, right: GLOBE.x + 15, svg: GLOBE_STAND },
-  { y: 158, top: 157, left: 309, right: 353, svg: SOFA },
-  { y: 188, top: 164, left: 310, right: 352, svg: rect(316, 179, 30, 6, '#000', 1.5) + rect(310.5, 165, 6.5, 22, '#000', 2.2) + rect(345, 165, 6.5, 22, '#000', 2.2) },
+  { y: 158, top: 157, left: 309, right: 353, table: 'sofa', svg: SOFA },
+  { y: 188, top: 164, left: 310, right: 352, table: 'sofa', svg: rect(316, 179, 30, 6, '#000', 1.5) + rect(310.5, 165, 6.5, 22, '#000', 2.2) + rect(345, 165, 6.5, 22, '#000', 2.2) },
 ].map(o => ({ ...o, svg: opaqueSilhouette(o.svg) }))
 
 
