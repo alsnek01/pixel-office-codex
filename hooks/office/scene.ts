@@ -41,11 +41,11 @@ import { DEFAULT_REST, restFrame } from './rest-motion'
 const CUSTOM_REST_MOTIONS = false
 import type { RestGesture } from './rest-motion'
 import { compactSvg } from './svg'
-import { splitSvgLayers, SVG_LAYER_LIMIT } from './svg-layers'
+import { compactSvgStyles, splitSvgLayers, SVG_LAYER_LIMIT } from './svg-layers'
 import { departureFeel, settleSprite } from './game-feel'
 import { socialFrame } from './social'
 import { lifeEnvelope, OVERRIDE_LIFE_CSS } from './override-life'
-import { VECTOR_CSS, VECTOR_SNACK_DEFS, vectorBlinkStyle, vectorSnackCss, vectorSnackGesture } from './vector-motion'
+import { VECTOR_CSS, VECTOR_SNACK_DEFS, SHARED_VECTOR_SNACK_DEFS, sharedVectorSnackDefinitions, vectorBlinkStyle, vectorSnackCss, vectorSnackGesture } from './vector-motion'
 import { POSES } from './sheet-layout'
 
 const DESK_ACTS: ReadonlySet<OfficeAct> = new Set<OfficeAct>(['type', 'think', 'ask', 'rest'])
@@ -157,7 +157,7 @@ const JANITOR: Readonly<Record<Dir, string>> = {
 const WALK_DEFS = DIRS.map(dir => `<g id="walk-${dir}">${PERSON[dir]}</g>`).join('')
 
 /** A walk as CSS keyframes: one move, and which way the walker faces when. */
-const walking = (walker: OfficeWalker, name: string, now: number, shared: boolean, snapshot = false, compact = false, vectorMotion = false): { css: string; svg: string; defs: string; select?: (start: number, end: number) => string } => {
+const walking = (walker: OfficeWalker, name: string, now: number, shared: boolean, snapshot = false, compact = false, vectorMotion = false, remainingOnly = false): { css: string; svg: string; defs: string; select?: (start: number, end: number) => string } => {
   const previousAct = (walker as MovingWalker).previousPose?.act
   const wasResting = previousAct === 'idle' || previousAct === 'rest'
   const isResting = walker.act === 'idle' || walker.act === 'rest' || walker.act === 'leave'
@@ -204,6 +204,7 @@ const walking = (walker: OfficeWalker, name: string, now: number, shared: boolea
 
   for (const dir of DIRS) {
     if (used.has(dir)) {
+      if (remainingOnly && !windows.some(w => w.dir === dir && w.end > now)) continue
       if (snapshot && !windows.some(w => w.dir === dir && w.start <= now && w.end > now)) continue
       css += `@keyframes ${name}${dir}{${facing[dir]}100%{opacity:0}}`
       const gait = `${shadow(0, 0)}<g class="compact-gait" style="animation-delay:-${now % 440}ms">${use(vectorMotion ? dir === 'u' ? 'bA' : dir === 'd' ? 'fA' : 'sA' : 'fA', -8, -21)}</g>`
@@ -531,6 +532,7 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
   const social = socialFrame(scene.walkers, now)
   const snackPrograms = new Set<string>()
   const snacks: SnackProgram[] = []
+  let bunnySnacking = false, vectorSnacking = false
   const people = scene.walkers.filter(walker => walker.kind !== 'janitor')
   const janitor = scene.walkers.find(walker => walker.kind === 'janitor')
   const layer: Layered[] = []
@@ -544,10 +546,10 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
   let glow = ''
 
   scene.walkers.forEach((walker, i) => {
-    const walk = walking(walker, `k${i}`, now, opts.characters === undefined, opts.snapshot, opts.compactWalk, vectorMode)
     const resting = walker.act === 'idle' || walker.act === 'rest'
     const cast = walker.appearance
     const vector = vectorOf(opts.characters, cast)
+    const walk = walking(walker, `k${i}`, now, opts.characters === undefined, opts.snapshot, opts.compactWalk, vectorMode, vector !== undefined)
     const gesture = resting && vector === undefined && cast !== undefined && opts.characters?.roster.includes(cast)
     const snacking = resting && !gesture
     // Rolled once per sit (walker + arrival): personality, tempo, foods, start delay.
@@ -561,13 +563,18 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
     const solo = vector !== undefined && resting ? vectorSnackGesture(program, now, seatPose, vector.poses[POSES.indexOf(seatPose)]!.mouth)
       : gesture ? rests.gesture(walker, now, CUSTOM_REST_MOTIONS || opts.customRestMotions === true ? opts.castConfig?.motions.get(cast) ?? DEFAULT_REST : [], seatPose)
       : snacking ? snackGesture(program, now, seatPose) : undefined
-    if (snacking) { snacks.push(program); snackPrograms.add(snackCss(program.kind)); snackPrograms.add(foodCss(program.foods)); if (vector !== undefined) snackPrograms.add(vectorSnackCss(program)) }
+    if (snacking) {
+      if (vector === undefined) bunnySnacking = true
+      else vectorSnacking = true
+      snacks.push(program); snackPrograms.add(snackCss(program.kind)); snackPrograms.add(foodCss(program.foods)); if (vector !== undefined) snackPrograms.add(vectorSnackCss(program))
+    }
     const rest = resting ? social.wrap(walker, solo) : undefined
     const settledRest = rest === undefined ? undefined : { ...rest, draw: (sprite: string) => settleSprite(rest.draw(sprite), walker, now), props: (side: boolean) => settleSprite(gesture ? lifeEnvelope(rest.props(side), walker, now, seatPose === 'kS') : rest.props(side), walker, now) }
     const pose = poseOf(walker, false, settledRest)
     const style = ` data-walker="${walker.id.replace(/[&"<>]/g, '')}" class="person${i}"`
     css += walk.css
-    css += `.person${i}{${bunnyStyle(walker)}${vector === undefined ? '' : ';' + vectorBlinkStyle(walker, now)}}`
+    // Vector cells have literal paints; bunny palette/cast selectors are unused.
+    css += `.person${i}{${vector === undefined || walker.kind === 'janitor' ? bunnyStyle(walker) : ''}${vector === undefined ? '' : ';' + vectorBlinkStyle(walker, now)}}`
     walkDefs += characters.draw(walk.defs, walker, false, walk.defs.includes('standEventHappy'))
 
     if (walk.svg !== '') {
@@ -659,12 +666,13 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
   const busy = people.some(walker => isAt(walker, ['rkA', 'rkB'], 'bash'))
   const lit = `${rackLights(busy)}${board(scene.level)}`
 
+  const shareSnacks = bunnySnacking && vectorSnacking
   let markup = compactSvg([
     // The top stays in view and a wide window crops the floor: the board is up there.
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ${-TITLE_BAR} ${W} ${H + TITLE_BAR}" preserveAspectRatio="xMidYMin meet" shape-rendering="auto">`,
     // Long loops keep their phase across redraws instead of starting over.
     `<style>${CSS}${MOTION}${vectorMode ? VECTOR_CSS : ''}${nightCss(opts.dark === true, opts.daySeconds)}.cd{animation-delay:-${now % 96_000}ms}${opts.characters === undefined ? '' : OVERRIDE_LIFE_CSS + `.fa,.fb{animation-delay:-${now % 440}ms}`}${opts.compactWalk ? (vectorMode ? '@keyframes compactGait{0%,50%,100%{transform:none}25%,75%{transform:translateY(-.4px)}}' : '@keyframes compactGait{0%,100%{transform:rotate(-1.5deg)}25%,75%{transform:translateY(-.4px)}50%{transform:rotate(1.5deg)}}') + '.compact-gait{animation:compactGait 440ms ease-in-out infinite;transform-origin:0px 0px}@media(prefers-reduced-motion:reduce){.compact-gait{animation:none}}' : ''}${css}${rests.css()}${social.css()}${[...snackPrograms].join('')}</style>`,
-    snackDefinitions(DEFS, snacks).replace('</defs>', `${walkDefs}${vectorMode ? snackDefinitions(VECTOR_SNACK_DEFS, snacks) : ''}</defs>`),
+    snackDefinitions(shareSnacks ? sharedVectorSnackDefinitions(DEFS) : DEFS, snacks).replace('</defs>', `${walkDefs}${vectorMode ? snackDefinitions(shareSnacks ? SHARED_VECTOR_SNACK_DEFS : VECTOR_SNACK_DEFS, snacks) : ''}</defs>`),
     `<g data-office-layer="room">${ROOM}</g><g data-office-layer="actors">`,
     back,
     paper(scene, janitor, now, false),
@@ -684,7 +692,7 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
     if (vectorMode) {
       // Finish one document before pruning CSS/defs, so use-shadow parts stay reachable.
       const full = defs === '' ? markup : markup.replace('</defs>', defs.slice(6, -7) + '</defs>')
-      const packed = shareFrameMotion(compactSvg(full, new Set(scene.walkers.map(w => w.kind === 'main' ? 'claude' : w.kind === 'janitor' ? 'janitor' : w.cast))))
+      const packed = compactSvgStyles(shareFrameMotion(compactSvg(full, new Set(scene.walkers.map(w => w.kind === 'main' ? 'claude' : w.kind === 'janitor' ? 'janitor' : w.cast)))))
       return splitSvgLayers(packed, new Set(), 1)?.[0] ?? packed
     }
     return defs === '' ? markup : markup.replace('</defs>', `</defs>${defs}`)

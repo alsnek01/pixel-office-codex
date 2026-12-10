@@ -9,6 +9,16 @@ import { hashOf } from './pixel'
 export const VECTOR_SNACK_DEFS = SNACK_DEFS.slice(SNACK_DEFS.indexOf('<g id="snackFood"'), SNACK_DEFS.indexOf('<g id="snackFront"'))
   .replace('id="snackFood"', 'id="vpSnackFood"').replace('<use href="#snackPaws"/>', '')
 
+// Keep both carriers and their paint order, but share identical food/crumb art.
+// This path is vector-only: the built-in bunny document remains byte-identical.
+const objectStart = SNACK_DEFS.indexOf('<g class="snack-object">')
+const snackObject = SNACK_DEFS.slice(objectStart, SNACK_DEFS.indexOf('<use href="#snackPaws"/>', objectStart))
+const snackCrumbs = VECTOR_SNACK_DEFS.slice(VECTOR_SNACK_DEFS.indexOf('<g class="food-carrot"><g class="crumbs">'), -8)
+const shareFood = (defs: string): string => defs.replace(snackObject, '<use href="#vpSnackObject"/>').replace(snackCrumbs, '<use href="#vpSnackCrumbs"/>')
+export const sharedVectorSnackDefinitions = (defs: string): string => shareFood(defs)
+export const SHARED_VECTOR_SNACK_DEFS = shareFood(VECTOR_SNACK_DEFS) +
+  snackObject.replace('<g ', '<g id="vpSnackObject" ') + '<g id="vpSnackCrumbs">' + snackCrumbs + '</g>'
+
 export const VECTOR_CSS = [
   '@keyframes vpBlinkOpen{0%,92%,100%{opacity:1}94%,97%{opacity:0}}',
   '@keyframes vpBlinkClosed{0%,92%,100%{opacity:0}94%,97%{opacity:1}}',

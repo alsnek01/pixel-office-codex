@@ -40,6 +40,10 @@ const localCss = (css: string, markup: string): string => {
   return frames.filter(frame => referenced.has(frame.name)).map(frame => frame.rule).join('') + kept
 }
 
+/** Prune styles even when the complete document is still over budget. */
+export const compactSvgStyles = (svg: string): string => svg.replace(/<style>([\s\S]*?)<\/style>/g,
+  (_style, css: string) => '<style>' + localCss(css, svg.replace(/<style>[\s\S]*?<\/style>/g, '')) + '</style>')
+
 // Only our generated, well-formed markup enters here. Keep whole subtrees in
 // painter order; CSS and referenced definitions are local to every document.
 const elements = (source: string): Element[] => {
