@@ -524,10 +524,10 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
   // Plain bunnies can take turns with custom art through rotation-only slots.
   const availableCast = new Set(roster.length ? [...roster, ...Array.from({ length: bunnySlots }, (_, i) => BUNNY_SLOT + i)] : [])
   let rotation = rotationOf(scene.rotation, availableCast, now)
-  const takeAppearance = (): string | undefined => {
+  const takeAppearance = (customOnly = false): string | undefined => {
     if (rotation === undefined) return undefined
     const inUse = new Set(walkers.map(walker => walker.appearance))
-    const choice = rotation.order.find(key => !inUse.has(key))
+    const choice = rotation.order.find(key => !inUse.has(key) && !(customOnly && key.startsWith(BUNNY_SLOT)))
     if (choice !== undefined) rotation = { ...rotation, order: [...rotation.order.filter(key => key !== choice), choice] }
     return choice
   }
@@ -726,13 +726,13 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
     const capacity = Math.max(0, seats.length - Math.max(1, pending))
     const groupSize = 1 + hashOf('group:' + now) % VISIT_GROUP_MAX
     for (const [i, seat] of seats.slice(0, Math.min(groupSize, capacity)).entries()) {
-      const appearance = takeAppearance()
+      // Bunny turns are for work only; idle cafe visits are custom characters.
+      const appearance = takeAppearance(true)
       if (appearance !== undefined) {
         const route = walk(pointOf('din'), routeBetween('din', seat), now, SPEED, 'idle')
         const visitUntil = route.arriveAt + VISIT_STAY_MIN_MS + hashOf(appearance + now) % (VISIT_STAY_MAX_MS - VISIT_STAY_MIN_MS + 1)
         walkers.push({
-          id: `cast-visitor-${now}-${i}`, kind: 'sub', cast: 'plain', title: 'Visitor', act: 'idle',
-          look: appearance.startsWith(BUNNY_SLOT) ? lookOf(`cast-visitor-${now}-${i}`, 'plain', walkers) : 0,
+          id: `cast-visitor-${now}-${i}`, kind: 'sub', cast: 'plain', look: 0, title: 'Visitor', act: 'idle',
           seat, bornAt: now, appearance, visitUntil, ...route,
         })
       }

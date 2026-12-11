@@ -56,7 +56,7 @@ Deno.test('the override cast rotates its cafe visitors while the office is quiet
   assert.equal(plain.walkers[0]?.appearance, undefined)
 })
 
-Deno.test('bunny slots take turns with two custom characters over a quiet session', () => {
+Deno.test('bunny slots never arrive as idle cafe visitors', () => {
   const roster = ['one', 'two']
   const intent = ensureMain(emptyIntent(), 0)
   let scene = emptyScene()
@@ -68,8 +68,9 @@ Deno.test('bunny slots take turns with two custom characters over a quiet sessio
     for (const one of scene.walkers) if (one.visitUntil !== undefined && one.appearance) visitors.set(one.id, one.appearance)
   }
   const kinds = [...visitors.values()]
-  assert.ok(kinds.some(a => a.startsWith('~bunny')))
-  assert.ok(kinds.some(a => !a.startsWith('~bunny')))
+  assert.ok(kinds.length > 0)
+  assert.ok(kinds.every(a => !a.startsWith('~bunny')))
+  assert.ok(kinds.every(a => roster.includes(a)))
   assert.equal(advance(emptyScene(), intent, 0, [], 2).scene.rotation, undefined)
 })
 
