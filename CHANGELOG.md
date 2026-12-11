@@ -2,6 +2,11 @@
 
 Each version is a git tag (`vX.Y.Z`) and a GitHub release. Pin the one you have reviewed.
 
+## 0.13.9 — 2026-12-11
+
+- 벡터 선택 파츠 mouth-chew-a·mouth-chew-b 지원: 먹는 자세(fS·kF·kS)에서 두 입을 0.3초 간격으로 번갈아 표시, 두 장이 모두 있으면 입 누르기·얼굴 빵빵함 대신 사용
+- 얼굴 파츠가 head 안에 들어 있는 SVG도 깜빡임·씹기 동작 유지
+
 ## 0.13.8 — 2026-12-11
 
 - 0.13.7의 얼굴 끄덕임·빵빵함 강화 되돌림: 머리 파츠만 움직여 얼굴이 어긋나 보이던 문제 (씹기는 0.13.6 상태로 복귀, 다이어트 성격 제외는 유지)

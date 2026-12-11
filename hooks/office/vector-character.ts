@@ -6,8 +6,9 @@ export const VECTOR_POSE_LIMIT = 12 * 1024
 type Node = { tag: string; attrs: Record<string, string>; children: Node[]; start?: number; end?: number }
 export type VectorPose = { tree: Node; before: number; geometryAfter: number; after: number; mouth: readonly [number, number] }
 export type VectorCharacter = { poses: readonly VectorPose[] }
-const PARTS = new Set(['body', 'head', 'eyes-open', 'eyes-closed', 'mouth', 'mouth-open', 'mouth-smile', 'cheeks', 'arm-l', 'arm-r'])
-const OPTIONAL_HIDDEN = new Set(['eyes-closed', 'mouth-open', 'mouth-smile'])
+const OPTIONAL_HIDDEN = new Set(['eyes-closed', 'mouth-open', 'mouth-smile', 'mouth-chew-a', 'mouth-chew-b'])
+const PARTS = new Set(['body', 'head', 'eyes-open', 'mouth', 'cheeks', 'arm-l', 'arm-r', ...OPTIONAL_HIDDEN])
+const CHEW_POSES: ReadonlySet<SheetPose> = new Set(['fS', 'kF', 'kS'])
 const TAGS = new Set(['svg', 'g', 'path', 'circle', 'ellipse', 'rect', 'polygon', 'polyline', 'line'])
 const NUM = /[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g
 const ATTRS = new Set(['d', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'fill-rule', 'opacity', 'fill-opacity', 'stroke-opacity', 'transform', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'width', 'height', 'points', 'x1', 'y1', 'x2', 'y2', 'id'])
@@ -185,6 +186,8 @@ const animateParts = (root: Node, pose: SheetPose): Node => {
   const parts = new Map<string, Node>()
   const collect = (node: Node): void => { if (node.attrs.id) parts.set(node.attrs.id, node); node.children.forEach(collect) }
   collect(root)
+  const chewA = parts.get('mouth-chew-a'), chewB = parts.get('mouth-chew-b')
+  const chewFrames = CHEW_POSES.has(pose) && chewA?.children.length && chewB?.children.length ? [chewA, chewB] : []
   const plain = (node: Node): Node => ({ ...node, attrs: Object.fromEntries(Object.entries(node.attrs).filter(([key]) => key !== 'id')), children: node.children.map(plain) })
   const part = (node: Node): Node => group({ class: 'vp-' + node.attrs.id }, [plain(node)])
   const visit = (node: Node): Node[] => {
@@ -198,17 +201,21 @@ const animateParts = (root: Node, pose: SheetPose): Node => {
         ...(closed ? [group({ class: 'snack-happy' }, [part(closed)])] : [])]
     }
     if (id === 'mouth') {
-      // Chewing squashes the closed mouth smoothly (om-nom); swapping in mouth-open read as gaping.
       const smile = parts.get('mouth-smile')
-      return [group({ class: 'expression-base' }, [group({ class: 'chew-rest' }, [part(node)]), group({ class: 'chew-gate' }, [group({ class: 'vp-mumble' }, [part(node)])])]),
+      const chew = chewFrames.length ? chewFrames.map(part) : [group({ class: 'vp-mumble' }, [part(node)])]
+      return [group({ class: 'expression-base' }, [group({ class: 'chew-rest' }, [part(node)]), group({ class: 'chew-gate' }, chew)]),
         group({ class: 'snack-happy' }, [part(smile ?? node)])]
     }
-    // Share the intact head between the rest and chew gates; never crop the neck.
-    if (id === 'head' && (pose === 'kF' || pose === 'kS' || pose === 'fS')) return [group({ class: 'chew-rest' }, [part(node)]), group({ class: 'chew-gate' }, [group({ class: 'vp-face-puff' }, [part(node)])])]
     if (id === 'cheeks') return [group({ class: 'chew-rest' }, [part(node)]), group({ class: 'chew-gate' }, [group({ class: 'vp-puff' }, [part(node)])])]
     const attrs = { ...node.attrs }; delete attrs.id
+    const children = node.children.flatMap(visit)
+    // Process nested expressions before applying the legacy head puff.
+    if (id === 'head' && CHEW_POSES.has(pose) && !chewFrames.length) {
+      const head = group({ class: 'vp-head' }, [{ ...node, attrs, children }])
+      return [group({ class: 'chew-rest' }, [head]), group({ class: 'chew-gate' }, [group({ class: 'vp-face-puff' }, [head])])]
+    }
     if (id) attrs.class = 'vp-' + id
-    return [{ ...node, attrs, children: node.children.flatMap(visit) }]
+    return [{ ...node, attrs, children }]
   }
   return visit(root)[0]!
 }

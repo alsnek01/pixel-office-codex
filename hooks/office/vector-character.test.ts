@@ -61,6 +61,28 @@ for (const bad of ['<!-- odd -- comment -->', '<!DOCTYPE svg>', '<?xml version="
 test('reject broken geometry, duplicate parts, missing required parts and oversized input', () => {
   for (const bad of [source.replace('288 4608', '288 4607'), source.replace('id="fA"', 'id="fS"'), source.replace('id="body"', 'id="head"'), source.replace('<g id="body">', '<g>'), source.replace('translate(0 384)', 'translate(0 385)'), source.slice(0, -6), source.replace('fill="#88aacc"', 'fill="#88aacc" fill="red"'), source + ' '.repeat(512 * 1024)]) expect(invalid(bad)).toBe(true)
 })
+test('paired chew frames replace mouth scaling on eating poses only', () => {
+  const a = '<g id="mouth-chew-a" display="none"><path d="M141 178q3 5 6 0q3 5 6 0v3h-12z" fill="#734852"/></g>'
+  const b = '<g id="mouth-chew-b" display="none"><ellipse cx="147" cy="180" rx="4" ry="3" fill="#734852"/></g>'
+  const frames = (pair: string): string => source.replaceAll('<g id="mouth">', pair + '<g id="mouth">')
+  const paired = readVectorCharacter(frames(a + b))
+  for (const pose of ['fS', 'kF', 'kS'] as const) {
+    const defs = vectorDefinitions([{ id: 'cs0' + pose, pose: paired.poses[POSES.indexOf(pose)]! }])
+    expect(defs.includes('vp-mouth-chew-a') && defs.includes('vp-mouth-chew-b')).toBe(true)
+    expect(defs.includes('vp-mumble') || defs.includes('vp-face-puff')).toBe(false)
+  }
+  const walking = vectorDefinitions([{ id: 'cs0fA', pose: paired.poses[POSES.indexOf('fA')]! }])
+  expect(walking.includes('vp-mouth-chew-a')).toBe(false)
+  const incomplete = readVectorCharacter(frames(a))
+  const fallback = vectorDefinitions([{ id: 'cs0fS', pose: incomplete.poses[0]! }])
+  expect(fallback.includes('vp-mumble') && !fallback.includes('vp-mouth-chew-a')).toBe(true)
+
+  const nested = source.replace('</g><g id="eyes-open">', '<g id="eyes-open">')
+    .replace('</g><g id="mouth">', '</g></g><g id="mouth">')
+  const nestedDefs = vectorDefinitions([{ id: 'cs0fS', pose: readVectorCharacter(nested).poses[0]! }])
+  expect(nestedDefs.includes('vp-blink-open') && nestedDefs.includes('vp-blink-closed') && nestedDefs.includes('vp-face-puff')).toBe(true)
+})
+
 test('optional expression absence degrades gracefully and exact subtrees share definitions', () => {
   const without = source.replace(/<g id="(?:mouth-open|mouth-smile|eyes-closed)"[^>]*>[\s\S]*?<\/g>/g, '')
   const vector = readVectorCharacter(without)
