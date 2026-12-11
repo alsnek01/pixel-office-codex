@@ -262,23 +262,25 @@ const room = (): string => {
 }
 export const ROOM = room()
 
-const opaqueSilhouette = (svg: string): string => svg.replace(/<(?:ellipse|path|rect)\b[^>]* opacity="[^"]+"[^>]*\/>/g, '').replace(/(fill|stroke)="(?!none)[^"]+"/g, '$1="#000"')
+// Translucent shadows are already in the room; copies keep only opaque paint so a redraw matches the room.
+const opaqueOnly = (svg: string): string => svg.replace(/<(?:ellipse|path|rect)\b[^>]* opacity="[^"]+"[^>]*\/>/g, '')
 export const VECTOR_OCCLUDER_DEFS: Readonly<Record<string, string>> = Object.fromEntries(Object.entries({
   voDesk: deskShape(0, 0, 16), voDeskChair: DESK_CHAIR, voPlant: plantShape(0, 0), voCafeChair: CAFE_CHAIR,
-}).map(([id, svg]) => [id, def(id, opaqueSilhouette(svg))]))
+}).map(([id, svg]) => [id, def(id, opaqueOnly(svg))]))
 
-/** Exact furniture silhouettes for vector-only occlusion, in room coordinates. */
+/** Opaque furniture copies in room coordinates, repainted over vector actors behind them.
+ * No masks: masked animated actors drop the real app to about 20 fps. */
 export const VECTOR_OCCLUDERS = [
   ...DESKS.map(d => ({ y: d.top + 13, top: d.top - 14, left: d.left - 2, right: d.left + 34, svg: use('voDesk', d.left, d.top) + deskDecor(d.left, d.top, d.decor) })),
   ...DESKS.map(d => ({ y: d.top + 27, top: d.top + 21, left: d.cx - 6, right: d.cx + 6, svg: use('voDeskChair', d.cx - 8, d.top + 6) })),
   ...[[46, 88], [284, 108], [372, 154]].map(([x, y]) => ({ y: y!, top: y! - 44, left: x! - 13, right: x! + 13, svg: use('voPlant', x!, y!) })),
   ...Object.values(TABLE_SEATS).map(seat => ({ y: seat.y, top: seat.y - 15, left: seat.x - 8, right: seat.x + 8, svg: atSeat(seat, use('voCafeChair')) })),
-  ...KITCHEN_TABLES.map((t, i) => ({ y: t.y + 12, top: t.y - t.ry - 1, left: t.x - t.rx - 1, right: t.x + t.rx + 1, table: i, svg: ellipse(t.x, t.y + 12, 5, 1.8, '#000') + line('M' + t.x + ' ' + (t.y + 3) + 'v9', '#000', 2) + ellipse(t.x, t.y + 2, t.rx + .5, t.ry + .5, '#000') + ellipse(t.x, t.y, t.rx, t.ry, '#000') })),
+  ...KITCHEN_TABLES.map((t, i) => ({ y: t.y + 12, top: t.y - t.ry - 1, left: t.x - t.rx - 1, right: t.x + t.rx + 1, table: i, svg: ellipse(t.x, t.y + 12, 5, 1.8, '#171f24') + line('M' + t.x + ' ' + (t.y + 3) + 'v9', '#40494a', 2) + ellipse(t.x, t.y + 2, t.rx + .5, t.ry + .5, '#1c272e') + ellipse(t.x, t.y, t.rx, t.ry, 'url(#stone)') + line('M' + (t.x - 10) + ' ' + (t.y + 7) + 'q10 6 20 0', '#8a785b', .4) })),
   { y: 160, top: 149, left: 251, right: 262, svg: WASTE_BIN },
   { y: GLOBE.y + 25, top: GLOBE.y - 3, left: GLOBE.x - 3, right: GLOBE.x + 15, svg: GLOBE_STAND },
   { y: 158, top: 157, left: 309, right: 353, table: 'sofa', svg: SOFA },
-  { y: 188, top: 164, left: 310, right: 352, table: 'sofa', svg: rect(316, 179, 30, 6, '#000', 1.5) + rect(310.5, 165, 6.5, 22, '#000', 2.2) + rect(345, 165, 6.5, 22, '#000', 2.2) },
-].map(o => ({ ...o, svg: opaqueSilhouette(o.svg) }))
+  { y: 188, top: 164, left: 310, right: 352, table: 'sofa', svg: line('M314 184v6m34-6v6', '#968568', .8) + rect(316, 179, 30, 6, '#4c5546', 1.5) + rect(310.5, 165, 6.5, 22, 'url(#velvet)', 2.2) + rect(345, 165, 6.5, 22, 'url(#velvet)', 2.2) },
+].map(o => ({ ...o, svg: opaqueOnly(o.svg) }))
 
 
 /** Knee overlays share their sitter's depth, below the next chair's face. */

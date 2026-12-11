@@ -63,12 +63,12 @@ for (const [spot,act] of [['ta','idle'],['sa','rest'],['d0','think'],['d0','ask'
   expect(/class="emote"|href="#emote-|href="#bub"/.test(svg)).toBe(false)
 })
 
-test('server plant mask applies behind its floor depth and releases in front',()=>{
+test('server plant copy repaints behind its floor depth and releases in front',()=>{
   const masks=vectorOcclusion(), plant=VECTOR_OCCLUDERS.findIndex(o=>o.y===108)
-  expect(masks.wrap('<g/>',82,undefined,[272,288]).includes('mask=')).toBe(true)
-  expect(masks.defs().includes('href="#vf'+plant+'"')).toBe(true)
+  expect(masks.wrap('<g/>',82,undefined,[272,288]).includes('<use href="#vf'+plant+'"/>')).toBe(true)
+  expect(masks.defs().includes('id="vf'+plant+'"')).toBe(true)
   const front=vectorOcclusion();front.wrap('<g/>',109,undefined,[272,288])
-  expect(front.defs().includes('href="#vf'+plant+'"')).toBe(false)
+  expect(front.defs().includes('id="vf'+plant+'"')).toBe(false)
 })
 
 test('front occluders cover desks, chairs, all plants, cafe tables and sofa; own cafe seat keeps knee overlay',()=>{
@@ -78,10 +78,19 @@ test('front occluders cover desks, chairs, all plants, cafe tables and sofa; own
   expect(seated.defs().includes('href="#vf'+table+'"')).toBe(false)
 })
 
-test('vector walk encodes furniture depth transitions but bunny-only documents contain no masks',()=>{
+test('vector walk repaints furniture without masks; bunny-only documents add no copies',()=>{
   const w={...walker('m270','bash'),from:[280,82] as [number,number],departAt:1000,arriveAt:6000}
   const v=renderOfficeLayers({walkers:[w]},1000,{characters:sheet})[0]!
-  expect(v.includes('<mask') && v.includes('mask="url(#vo')).toBe(true)
+  expect(v.includes('href="#vf')).toBe(true)
+  expect(v.includes('<mask') || v.includes('mask=')).toBe(false)
   const b=renderOfficeLayers({walkers:[{...w,appearance:undefined}]},1000)[0]!
-  expect(b.includes('mask="url(#vo')).toBe(false)
+  expect(b.includes('href="#vf')).toBe(false)
+})
+
+test('sofa copies skip while anyone sits there or heads there',()=>{
+  const sofa=VECTOR_OCCLUDERS.findIndex(o=>'table' in o && o.table==='sofa')
+  const free=vectorOcclusion();free.wrap('<g/>',150,undefined,[315,345],160)
+  expect(free.defs().includes('id="vf'+sofa+'"')).toBe(true)
+  const busy=vectorOcclusion(new Set(['sofa']));busy.wrap('<g/>',150,undefined,[315,345],160)
+  expect(busy.defs().includes('id="vf'+sofa+'"')).toBe(false)
 })

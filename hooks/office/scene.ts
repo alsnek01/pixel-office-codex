@@ -531,7 +531,7 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
   const characters = characterFrame(opts.characters)
   const rests = restFrame()
   const social = socialFrame(scene.walkers, now, w => vectorOf(opts.characters, w.appearance) === undefined)
-  const occlusion = vectorOcclusion()
+  const occlusion = vectorOcclusion(new Set(scene.walkers.flatMap(w => { const spot = destOf(w); return SOFA_SEATS[spot] !== undefined ? ['sofa'] : TABLE_SEATS[spot] !== undefined ? [TABLE_SEATS[spot]!.table] : [] })))
   const snackPrograms = new Set<string>()
   const snacks: SnackProgram[] = []
   let bunnySnacking = false, vectorSnacking = false
