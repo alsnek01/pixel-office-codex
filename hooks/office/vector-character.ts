@@ -187,9 +187,6 @@ const animateParts = (root: Node, pose: SheetPose): Node => {
   collect(root)
   const plain = (node: Node): Node => ({ ...node, attrs: Object.fromEntries(Object.entries(node.attrs).filter(([key]) => key !== 'id')), children: node.children.map(plain) })
   const part = (node: Node): Node => group({ class: 'vp-' + node.attrs.id }, [plain(node)])
-  // Eating poses: a 3 px mouth cannot carry chewing alone at real size, so the face nods ("nom") with it.
-  const chews = pose === 'kF' || pose === 'kS' || pose === 'fS'
-  const nod = (nodes: Node[]): Node[] => chews ? [group({ class: 'vp-nod' }, nodes)] : nodes
   const visit = (node: Node): Node[] => {
     const id = node.attrs.id
     if (pose === 'kB' && (id === 'arm-l' || id === 'arm-r')) return []
@@ -197,20 +194,18 @@ const animateParts = (root: Node, pose: SheetPose): Node => {
     if (id && OPTIONAL_HIDDEN.has(id)) return []
     if (id === 'eyes-open') {
       const closed = parts.get('eyes-closed')
-      const eyes = [group({ class: 'expression-base' }, [group({ class: 'vp-blink-open' }, [part(node)]), ...(closed ? [group({ class: 'vp-blink-closed' }, [part(closed)])] : [])]),
+      return [group({ class: 'expression-base' }, [group({ class: 'vp-blink-open' }, [part(node)]), ...(closed ? [group({ class: 'vp-blink-closed' }, [part(closed)])] : [])]),
         ...(closed ? [group({ class: 'snack-happy' }, [part(closed)])] : [])]
-      // The whole face nods with each chew, so the eyes need a gated copy that moves with the head.
-      return chews ? [group({ class: 'chew-rest' }, eyes), group({ class: 'chew-gate' }, [group({ class: 'vp-nod' }, eyes)])] : eyes
     }
     if (id === 'mouth') {
       // Chewing squashes the closed mouth smoothly (om-nom); swapping in mouth-open read as gaping.
       const smile = parts.get('mouth-smile')
-      return [group({ class: 'expression-base' }, [group({ class: 'chew-rest' }, [part(node)]), group({ class: 'chew-gate' }, nod([group({ class: 'vp-mumble' }, [part(node)])]))]),
+      return [group({ class: 'expression-base' }, [group({ class: 'chew-rest' }, [part(node)]), group({ class: 'chew-gate' }, [group({ class: 'vp-mumble' }, [part(node)])])]),
         group({ class: 'snack-happy' }, [part(smile ?? node)])]
     }
     // Share the intact head between the rest and chew gates; never crop the neck.
-    if (id === 'head' && chews) return [group({ class: 'chew-rest' }, [part(node)]), group({ class: 'chew-gate' }, nod([group({ class: 'vp-face-puff' }, [part(node)])]))]
-    if (id === 'cheeks') return [group({ class: 'chew-rest' }, [part(node)]), group({ class: 'chew-gate' }, nod([group({ class: 'vp-puff' }, [part(node)])]))]
+    if (id === 'head' && (pose === 'kF' || pose === 'kS' || pose === 'fS')) return [group({ class: 'chew-rest' }, [part(node)]), group({ class: 'chew-gate' }, [group({ class: 'vp-face-puff' }, [part(node)])])]
+    if (id === 'cheeks') return [group({ class: 'chew-rest' }, [part(node)]), group({ class: 'chew-gate' }, [group({ class: 'vp-puff' }, [part(node)])])]
     const attrs = { ...node.attrs }; delete attrs.id
     if (id) attrs.class = 'vp-' + id
     return [{ ...node, attrs, children: node.children.flatMap(visit) }]

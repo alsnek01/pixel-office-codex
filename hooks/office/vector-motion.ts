@@ -23,18 +23,18 @@ export const VECTOR_CSS = [
   '@keyframes vpBlinkOpen{0%,92%,100%{opacity:1}94%,97%{opacity:0}}',
   '@keyframes vpBlinkClosed{0%,92%,100%{opacity:0}94%,97%{opacity:1}}',
   '.vp-blink-open{animation:vpBlinkOpen var(--vp-blink,5200ms) var(--vp-blink-delay,0ms) infinite steps(1,end)}.vp-blink-closed{opacity:0;animation:vpBlinkClosed var(--vp-blink,5200ms) var(--vp-blink-delay,0ms) infinite steps(1,end)}',
-  // A 3 px mouth cannot carry chewing alone at real size; the lower face swells visibly per beat.
-  '@keyframes vpFacePuff{0%,100%{transform:none;animation-timing-function:ease-out}24%{transform:scale(1.065,.975);animation-timing-function:ease-in-out}46%{transform:scale(1.01,.995)}68%{transform:scale(1.045,.982);animation-timing-function:ease-in}}',
+  '@keyframes vpMouthOpen{0%,46%,100%{opacity:0}12%,58%{opacity:1}82%{opacity:0}}',
+  '@keyframes vpMouthClosed{0%,46%,100%{opacity:1}12%,58%{opacity:0}82%{opacity:1}}',
+  `.vp-mouth-beat{opacity:0;animation:vpMouthOpen ${CHEW_PULSE_MS}ms var(--fast-delay,0ms) infinite steps(1,end)}.vp-mouth-shut{animation:vpMouthClosed ${CHEW_PULSE_MS}ms var(--fast-delay,0ms) infinite steps(1,end)}`,
+  '@keyframes vpFacePuff{0%,100%{transform:none;animation-timing-function:ease-out}24%{transform:scale(1.035,.985);animation-timing-function:ease-in-out}46%{transform:scale(1.006,.997)}68%{transform:scale(1.025,.99);animation-timing-function:ease-in}}',
   `.vp-face-puff{transform-box:fill-box;transform-origin:50% 72%;animation:vpFacePuff ${CHEW_PULSE_MS}ms var(--fast-delay,0ms) infinite}`,
   '.vp-puff,.vp-mouth-scale{transform-box:fill-box;transform-origin:center}.vp-puff{animation:var(--chew,none)}.vp-mouth-scale{animation:var(--snack-mouth,none)}',
   '@keyframes vpMumble{0%,100%{transform:none;animation-timing-function:ease-out}24%{transform:translateY(14%) scale(1.45,.55);animation-timing-function:ease-in-out}46%{transform:scale(.94,1.06)}68%{transform:translateY(8%) scale(1.3,.68);animation-timing-function:ease-in}}',
-  '@keyframes vpNod{0%,100%{transform:none;animation-timing-function:ease-out}24%{transform:translateY(.7px);animation-timing-function:ease-in-out}46%{transform:translateY(.12px)}68%{transform:translateY(.5px);animation-timing-function:ease-in}}',
-  `.vp-nod{animation:vpNod ${CHEW_PULSE_MS}ms var(--fast-delay,0ms) infinite}`,
   `.vp-mumble{transform-box:fill-box;transform-origin:50% 40%;animation:vpMumble ${CHEW_PULSE_MS}ms var(--fast-delay,0ms) infinite}`,
   // The supplied hands stay put, so the clumsy drop would slide the food alone toward the floor.
   '.vp-rest .snack-body{animation:none}.vp-rest .snack-object{animation:none!important}.vp-dip{animation:var(--vp-head,none)}',
   // The world/sprite alignment stays exact; only food tips move to the mouth.
-  '@media(prefers-reduced-motion:reduce){.vp-blink-open{animation:none!important;opacity:1!important}.vp-blink-closed,.vp-mouth-beat{animation:none!important;opacity:0!important}.vp-mouth-shut{animation:none!important;opacity:1!important}.vp-face-puff,.vp-puff,.vp-mouth-scale,.vp-mumble,.vp-nod,.vp-dip{animation:none!important;transform:none!important}}',
+  '@media(prefers-reduced-motion:reduce){.vp-blink-open{animation:none!important;opacity:1!important}.vp-blink-closed,.vp-mouth-beat{animation:none!important;opacity:0!important}.vp-mouth-shut{animation:none!important;opacity:1!important}.vp-face-puff,.vp-puff,.vp-mouth-scale,.vp-mumble,.vp-dip{animation:none!important;transform:none!important}}',
 ].join('')
 
 /** Derive the bite dip from the existing personality keyframes, in room units. */
