@@ -5,7 +5,7 @@ import { CHEW_PULSE_MS } from './snack-program'
 import { SNACK_DEFS, snackGesture } from './snack'
 import { hashOf } from './pixel'
 
-const CHEW_FRAME_MS = 300
+const CHEW_FRAME_MS = 220
 const CHEW_FRAME_CYCLE_MS = 2 * CHEW_FRAME_MS
 
 // Same food, stages and crumbs; the supplied character already has hands.
@@ -30,7 +30,7 @@ export const VECTOR_CSS = [
   '@keyframes vpMouthClosed{0%,46%,100%{opacity:1}12%,58%{opacity:0}82%{opacity:1}}',
   `.vp-mouth-beat{opacity:0;animation:vpMouthOpen ${CHEW_PULSE_MS}ms var(--fast-delay,0ms) infinite steps(1,end)}.vp-mouth-shut{animation:vpMouthClosed ${CHEW_PULSE_MS}ms var(--fast-delay,0ms) infinite steps(1,end)}`,
   '@keyframes vpChewPart{0%,100%{opacity:1}50%{opacity:0}}',
-  `.vp-mouth-chew-a,.vp-mouth-chew-b{animation:vpChewPart ${CHEW_FRAME_CYCLE_MS}ms var(--vp-chew-delay,0ms) infinite steps(1,end)}.vp-mouth-chew-b{opacity:0;animation-delay:calc(var(--vp-chew-delay,0ms) - ${CHEW_FRAME_MS}ms)}`,
+  `.vp-mouth-chew-a,.vp-mouth-chew-b,.vp-cheek-chew-a,.vp-cheek-chew-b{animation:vpChewPart ${CHEW_FRAME_CYCLE_MS}ms var(--vp-chew-delay,0ms) infinite steps(1,end)}.vp-mouth-chew-b,.vp-cheek-chew-b{opacity:0;animation-delay:calc(var(--vp-chew-delay,0ms) - ${CHEW_FRAME_MS}ms)}`,
   '@keyframes vpFacePuff{0%,100%{transform:none;animation-timing-function:ease-out}24%{transform:scale(1.035,.985);animation-timing-function:ease-in-out}46%{transform:scale(1.006,.997)}68%{transform:scale(1.025,.99);animation-timing-function:ease-in}}',
   `.vp-face-puff{transform-box:fill-box;transform-origin:50% 72%;animation:vpFacePuff ${CHEW_PULSE_MS}ms var(--fast-delay,0ms) infinite}`,
   '.vp-puff,.vp-mouth-scale{transform-box:fill-box;transform-origin:center}.vp-puff{animation:var(--chew,none)}.vp-mouth-scale{animation:var(--snack-mouth,none)}',

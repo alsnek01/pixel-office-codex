@@ -69,8 +69,17 @@ test('paired chew frames replace mouth scaling on eating poses only', () => {
   for (const pose of ['fS', 'kF', 'kS'] as const) {
     const defs = vectorDefinitions([{ id: 'cs0' + pose, pose: paired.poses[POSES.indexOf(pose)]! }])
     expect(defs.includes('vp-mouth-chew-a') && defs.includes('vp-mouth-chew-b')).toBe(true)
-    expect(defs.includes('vp-mumble') || defs.includes('vp-face-puff')).toBe(false)
+    expect(defs.includes('vp-mumble') || defs.includes('vp-face-puff') || defs.includes('vp-puff')).toBe(false)
   }
+  const ca = '<g id="cheek-chew-a" display="none"><ellipse cx="128" cy="190" rx="6" ry="4" fill="#f0c8b0"/></g>'
+  const cb = '<g id="cheek-chew-b" display="none"><ellipse cx="128" cy="190" rx="5" ry="3" fill="#f0c8b0"/></g>'
+  const cheeky = readVectorCharacter(frames(a + b + ca + cb))
+  const cheekDefs = vectorDefinitions([{ id: 'cs0kF', pose: cheeky.poses[POSES.indexOf('kF')]! }])
+  expect(cheekDefs.includes('vp-cheek-chew-a') && cheekDefs.includes('vp-cheek-chew-b')).toBe(true)
+  const cheekWalk = vectorDefinitions([{ id: 'cs0fA', pose: cheeky.poses[POSES.indexOf('fA')]! }])
+  expect(cheekWalk.includes('vp-cheek-chew-a')).toBe(false)
+  const cheekAlone = vectorDefinitions([{ id: 'cs0kF', pose: readVectorCharacter(frames(ca + cb)).poses[POSES.indexOf('kF')]! }])
+  expect(cheekAlone.includes('vp-cheek-chew-a')).toBe(false)
   const walking = vectorDefinitions([{ id: 'cs0fA', pose: paired.poses[POSES.indexOf('fA')]! }])
   expect(walking.includes('vp-mouth-chew-a')).toBe(false)
   const incomplete = readVectorCharacter(frames(a))

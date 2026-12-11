@@ -2,6 +2,12 @@
 
 Each version is a git tag (`vX.Y.Z`) and a GitHub release. Pin the one you have reviewed.
 
+## 0.13.10 — 2026-12-11
+
+- 씹는 입 두 장 교체 간격 0.3초 → 0.22초
+- 씹는 입 두 장이 있을 때 볼터치 크기 변화 제거 (입과 박자가 어긋나 보이던 문제)
+- 벡터 선택 파츠 cheek-chew-a·cheek-chew-b 지원: 씹는 입 a·b와 같은 박자로 볼 덮개를 번갈아 표시
+
 ## 0.13.9 — 2026-12-11
 
 - 벡터 선택 파츠 mouth-chew-a·mouth-chew-b 지원: 먹는 자세(fS·kF·kS)에서 두 입을 0.3초 간격으로 번갈아 표시, 두 장이 모두 있으면 입 누르기·얼굴 빵빵함 대신 사용
