@@ -85,7 +85,7 @@ const step = async ($: EngineInterface): Promise<void> => {
   const now = await $.clock.now()
   const intent = await read($, intentAtom)
   const scene = await read($, sceneAtom)
-  const moved = advance(scene, intent, now, characterSheet?.roster)
+  const moved = advance(scene, intent, now, characterSheet?.roster, castConfig?.bunnies ?? characterSheet?.roster.length ?? 0)
   const activeCodex = connectedCodex(intent)
   const sameCodex = JSON.stringify(activeCodex) === JSON.stringify(scene.activeCodex ?? [])
   const nextScene = moved.scene === scene && sameCodex ? scene : { ...moved.scene, activeCodex }

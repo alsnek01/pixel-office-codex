@@ -16,6 +16,7 @@ const setup = (on: On, persisted?: OfficeIntent, persistedScene?: OfficeScene) =
   let intent: OfficeIntent = persisted ?? { workers: {} }
   let scene: OfficeScene = persistedScene ?? { walkers: [] }
   let folder: 'missing' | 'empty' | 'unreadable' | 'characters' = 'empty'
+  let cast: string | undefined
   const calls: ToolCallInput[] = []
   let reply: (e: ToolCallInput) => ToolCallResult | Promise<ToolCallResult> = () => ({ result: {} })
   let scan: Pick<ProcessRunResult, 'exitCode' | 'stdout' | 'stderr'> = { exitCode: 0, stdout: '[]', stderr: '' }
@@ -51,7 +52,10 @@ const setup = (on: On, persisted?: OfficeIntent, persistedScene?: OfficeScene) =
     return { value: folder === 'empty' ? [] : [{ name: 'custom.png', kind: 'file' as const, isLink: false, size: 512, mtimeMs: 0 }] }
   })
   on('fs.read', (_, e) => {
-    if (e.path.endsWith('cast.json')) throw new Error('ENOENT: no such file')
+    if (e.path.endsWith('cast.json')) {
+      if (cast === undefined) throw new Error('ENOENT: no such file')
+      return { value: { base64: btoa(cast) } }
+    }
     return { value: { base64: folder === 'characters' ? TEST_CHARACTER_PNG : '' } }
   })
   on('ui.log', () => ({ value: undefined }))
@@ -67,6 +71,7 @@ const setup = (on: On, persisted?: OfficeIntent, persistedScene?: OfficeScene) =
     reply: (answer: typeof reply) => { reply = answer },
     scan: (answer: typeof scan) => { scan = answer },
     folder: (value: typeof folder) => { folder = value },
+    cast: (value: string | undefined) => { cast = value },
   }
 }
 
@@ -178,6 +183,7 @@ test('saved override appearances are cleared before the reload backdrop, and add
     ], rotation: { order: ['gone', 'gone-too'], nextVisitAt: 400_000, cadence: 2 },
   }
   const h = setup(on, intent, persisted)
+  h.cast('{"bunnies":0}')
   h.folder('missing')
   await sessionStart($)
   expect(h.scene().walkers).toHaveLength(1)
@@ -195,6 +201,7 @@ test('saved override appearances are cleared before the reload backdrop, and add
 
 test('a loaded one-character folder uses that cast first and a bunny for simultaneous overflow', async ($, on) => {
   const h = setup(on)
+  h.cast('{"bunnies":0}')
   h.folder('characters')
   await sessionStart($)
   await h.clock.settle()
@@ -203,6 +210,19 @@ test('a loaded one-character folder uses that cast first and a bunny for simulta
   await h.clock.settle()
   expect(h.scene().walkers.filter(w => w.appearance === 'custom')).toHaveLength(1)
   expect(h.scene().walkers.find(w => w.id === 'helper')?.appearance).toBeUndefined()
+})
+
+test('by default bunny turns mix into a custom folder without duplicate art', async ($, on) => {
+  const h = setup(on)
+  h.folder('characters')
+  await sessionStart($)
+  await h.clock.settle()
+  expect(h.scene().rotation?.order.slice().sort()).toEqual(['custom', '~bunny0'])
+  await spawnHelper($)
+  await h.clock.settle()
+  const looks = h.scene().walkers.map(w => w.appearance)
+  expect(looks.filter(a => a === 'custom')).toHaveLength(1)
+  expect(looks.filter(a => a === '~bunny0')).toHaveLength(1)
 })
 
 for (const tool of ['Bash', 'PowerShell', 'mcp__codex__codex'] as const) {

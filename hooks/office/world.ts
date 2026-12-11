@@ -496,6 +496,9 @@ const sameWalker = (a: OfficeWalker, b: OfficeWalker): boolean => {
   return JSON.stringify(a, keys) === JSON.stringify(b, keys)
 }
 
+/** Rotation slot that renders as an ordinary bunny; never a sheet key. */
+export const BUNNY_SLOT = '~bunny'
+
 const rotationOf = (
   previous: OfficeScene['rotation'], roster: ReadonlySet<string>, now: number,
 ): OfficeScene['rotation'] => {
@@ -513,12 +516,13 @@ const rotationOf = (
  * door leave, the janitor comes and goes. Returns the scene itself when nothing
  * moved, and the ids of the workers who went home.
  */
-export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, roster: readonly string[] = []): { scene: OfficeScene; departed: string[] } => {
+export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, roster: readonly string[] = [], bunnySlots = 0): { scene: OfficeScene; departed: string[] } => {
   const departed: string[] = []
   let isChanged = false
   let walkers: OfficeWalker[] = []
   let { janitor, cleanedAt } = scene
-  const availableCast = new Set(roster)
+  // Plain bunnies can take turns with custom art through rotation-only slots.
+  const availableCast = new Set(roster.length ? [...roster, ...Array.from({ length: bunnySlots }, (_, i) => BUNNY_SLOT + i)] : [])
   let rotation = rotationOf(scene.rotation, availableCast, now)
   const takeAppearance = (): string | undefined => {
     if (rotation === undefined) return undefined
@@ -727,7 +731,8 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
         const route = walk(pointOf('din'), routeBetween('din', seat), now, SPEED, 'idle')
         const visitUntil = route.arriveAt + VISIT_STAY_MIN_MS + hashOf(appearance + now) % (VISIT_STAY_MAX_MS - VISIT_STAY_MIN_MS + 1)
         walkers.push({
-          id: `cast-visitor-${now}-${i}`, kind: 'sub', cast: 'plain', look: 0, title: 'Visitor', act: 'idle',
+          id: `cast-visitor-${now}-${i}`, kind: 'sub', cast: 'plain', title: 'Visitor', act: 'idle',
+          look: appearance.startsWith(BUNNY_SLOT) ? lookOf(`cast-visitor-${now}-${i}`, 'plain', walkers) : 0,
           seat, bornAt: now, appearance, visitUntil, ...route,
         })
       }

@@ -2,6 +2,11 @@
 
 Each version is a git tag (`vX.Y.Z`) and a GitHub release. Pin the one you have reviewed.
 
+## 0.14.0 — 2026-12-11
+
+- 사용자 캐릭터와 토끼가 번갈아 등장: 기본으로 캐릭터 수만큼 토끼 차례를 등장 순서에 섞음 (메인·방문자·작업자 공통, 같은 외형 동시 등장 없음)
+- `cast.json`의 `bunnies`(0~9)로 토끼 차례 수 조정, `0`이면 이전처럼 캐릭터 우선
+
 ## 0.13.10 — 2026-12-11
 
 - 씹는 입 두 장 교체 간격 0.3초 → 0.22초
