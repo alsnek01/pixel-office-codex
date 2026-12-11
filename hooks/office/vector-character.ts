@@ -205,7 +205,7 @@ const animateParts = (root: Node, pose: SheetPose): Node => {
     }
     if (id === 'mouth') {
       const smile = parts.get('mouth-smile')
-      const chew = chewFrames.length ? chewFrames.map(part) : [group({ class: 'vp-mumble' }, [part(node)])]
+      const chew = chewFrames.length ? [...chewFrames.map(part), group({ class: 'vp-chew-pause' }, [part(node)])] : [group({ class: 'vp-mumble' }, [part(node)])]
       return [group({ class: 'expression-base' }, [group({ class: 'chew-rest' }, [part(node)]), group({ class: 'chew-gate' }, chew)]),
         group({ class: 'snack-happy' }, [part(smile ?? node)])]
     }

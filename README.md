@@ -129,7 +129,7 @@ claude plugin install pixel-office-codex --marketplace alsnek01/pixel-office-cod
 - 12포즈 순서: `fS fA fB bS bA bB sS sA kB kF kS rd`, 각 그룹은 `translate(0 384×행번호)` 사용함
 - 필수 파츠: `body head eyes-open mouth`, `kF`·`kS`에는 `arm-l arm-r` 추가
 - 선택 파츠: `eyes-closed mouth-open mouth-smile cheeks mouth-chew-a mouth-chew-b cheek-chew-a cheek-chew-b`, 생략 시 기본 표정·입 크기 변화로 대응함
-- `mouth-chew-a`·`mouth-chew-b`는 fS·kF·kS에 둘 다 있을 때만 씹기 입으로 사용함: a(다문 입) 0.44초 → b(벌린 입) 0.22초 반복, 이때 `cheeks`(볼터치)는 움직이지 않음
+- `mouth-chew-a`·`mouth-chew-b`는 fS·kF·kS에 둘 다 있을 때만 씹기 입으로 사용함: a(다문 입) 0.3초 → b(벌린 입) 0.15초 → a 0.3초 → 기본 입 0.15초 반복 (0.9초 주기), 이때 `cheeks`(볼터치)는 움직이지 않음
 - `cheek-chew-a`·`cheek-chew-b`: 씹는 입 a·b와 같은 박자로 보이는 볼 덮개(볼 윤곽이 부푼 그림), 씹는 입 두 장이 있을 때만 사용함
 - 허용 도형: `g path circle ellipse rect polygon polyline line`, 단색·숫자 좌표와 translate/scale/rotate/matrix만 허용함
 - 스크립트·스타일·외부 참조·이미지·텍스트·필터·마스크·그라디언트·엔티티·주석 금지, 파일 512 KiB·포즈 12 KiB 이하
