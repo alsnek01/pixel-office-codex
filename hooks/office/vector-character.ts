@@ -198,9 +198,9 @@ const animateParts = (root: Node, pose: SheetPose): Node => {
         ...(closed ? [group({ class: 'snack-happy' }, [part(closed)])] : [])]
     }
     if (id === 'mouth') {
-      const open = parts.get('mouth-open'), smile = parts.get('mouth-smile')
-      return [group({ class: 'expression-base' }, [group({ class: 'chew-rest' }, [part(node)]), group({ class: 'chew-gate' }, open ?
-        [group({ class: 'vp-mouth-shut' }, [part(node)]), group({ class: 'vp-mouth-beat' }, [part(open)])] : [group({ class: 'vp-mouth-scale' }, [part(node)])])]),
+      // Chewing squashes the closed mouth smoothly (om-nom); swapping in mouth-open read as gaping.
+      const smile = parts.get('mouth-smile')
+      return [group({ class: 'expression-base' }, [group({ class: 'chew-rest' }, [part(node)]), group({ class: 'chew-gate' }, [group({ class: 'vp-mumble' }, [part(node)])])]),
         group({ class: 'snack-happy' }, [part(smile ?? node)])]
     }
     // Share the intact head between the rest and chew gates; never crop the neck.

@@ -42,7 +42,7 @@ test('generic vector parses every pose, maps feet exactly, and emits only refere
   expect(defs.includes('id="cs0fS"')).toBe(false)
   const ids = [...defs.matchAll(/\bid="([^"]+)"/g)].map(m => m[1])
   expect(new Set(ids).size).toBe(ids.length)
-  expect(defs.includes('vp-eyes-open') && defs.includes('vp-eyes-closed') && defs.includes('chew-gate') && defs.includes('vp-mouth-beat') && defs.includes('vp-puff')).toBe(true)
+  expect(defs.includes('vp-eyes-open') && defs.includes('vp-eyes-closed') && defs.includes('chew-gate') && defs.includes('vp-mumble') && !defs.includes('vp-mouth-beat') && defs.includes('vp-puff')).toBe(true)
   expect(VECTOR_CSS.includes('620ms') && VECTOR_CSS.includes('transform-box:fill-box')).toBe(true)
   expect(VECTOR_SNACK_DEFS.includes('snackPaws')).toBe(false)
   const dip = vectorSnackCss(snackProgram('main', 0))
@@ -65,7 +65,7 @@ test('optional expression absence degrades gracefully and exact subtrees share d
   const without = source.replace(/<g id="(?:mouth-open|mouth-smile|eyes-closed)"[^>]*>[\s\S]*?<\/g>/g, '')
   const vector = readVectorCharacter(without)
   const defs = vectorDefinitions([0, 1, 2].map(row => ({ id: 'cs0' + POSES[row], pose: vector.poses[row]! })))
-  expect(defs.includes('vp-mouth-scale')).toBe(true)
+  expect(defs.includes('vp-mumble')).toBe(true)
   expect(defs.length < vector.poses.slice(0, 3).reduce((n, p) => n + p.after, 0)).toBe(true)
 })
 

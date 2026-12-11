@@ -29,9 +29,12 @@ export const VECTOR_CSS = [
   '@keyframes vpFacePuff{0%,100%{transform:none;animation-timing-function:ease-out}24%{transform:scale(1.035,.985);animation-timing-function:ease-in-out}46%{transform:scale(1.006,.997)}68%{transform:scale(1.025,.99);animation-timing-function:ease-in}}',
   `.vp-face-puff{transform-box:fill-box;transform-origin:50% 72%;animation:vpFacePuff ${CHEW_PULSE_MS}ms var(--fast-delay,0ms) infinite}`,
   '.vp-puff,.vp-mouth-scale{transform-box:fill-box;transform-origin:center}.vp-puff{animation:var(--chew,none)}.vp-mouth-scale{animation:var(--snack-mouth,none)}',
-  '.vp-rest .snack-body{animation:none}.vp-dip{animation:var(--vp-head,none)}',
+  '@keyframes vpMumble{0%,100%{transform:none;animation-timing-function:ease-out}24%{transform:translateY(14%) scale(1.45,.55);animation-timing-function:ease-in-out}46%{transform:scale(.94,1.06)}68%{transform:translateY(8%) scale(1.3,.68);animation-timing-function:ease-in}}',
+  `.vp-mumble{transform-box:fill-box;transform-origin:50% 40%;animation:vpMumble ${CHEW_PULSE_MS}ms var(--fast-delay,0ms) infinite}`,
+  // The supplied hands stay put, so the clumsy drop would slide the food alone toward the floor.
+  '.vp-rest .snack-body{animation:none}.vp-rest .snack-object{animation:none!important}.vp-dip{animation:var(--vp-head,none)}',
   // The world/sprite alignment stays exact; only food tips move to the mouth.
-  '@media(prefers-reduced-motion:reduce){.vp-blink-open{animation:none!important;opacity:1!important}.vp-blink-closed,.vp-mouth-beat{animation:none!important;opacity:0!important}.vp-mouth-shut{animation:none!important;opacity:1!important}.vp-face-puff,.vp-puff,.vp-mouth-scale,.vp-dip{animation:none!important;transform:none!important}}',
+  '@media(prefers-reduced-motion:reduce){.vp-blink-open{animation:none!important;opacity:1!important}.vp-blink-closed,.vp-mouth-beat{animation:none!important;opacity:0!important}.vp-mouth-shut{animation:none!important;opacity:1!important}.vp-face-puff,.vp-puff,.vp-mouth-scale,.vp-mumble,.vp-dip{animation:none!important;transform:none!important}}',
 ].join('')
 
 /** Derive the bite dip from the existing personality keyframes, in room units. */
