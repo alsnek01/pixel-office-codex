@@ -21,11 +21,11 @@ test('vector chew keeps intact shared head behind complementary gates and two re
   const vector = readVectorCharacter(syntheticVector().replaceAll('<g id="head">', '<g id="head"><path d="M100 150q20-30 40-10t40 10q-5 20-20 30t-30-15z" fill="#dec8ab"/>'))
   const defs = vectorDefinitions([{ id: 'cs0kF', pose: vector.poses[POSES.indexOf('kF')]! }])
   expect(defs.includes('vp-face-puff')).toBe(true)
-  expect(defs.includes('chew-rest') && defs.includes('chew-gate') && defs.includes('vp-puff') && defs.includes('vp-mumble')).toBe(true)
+  expect(defs.includes('chew-rest') && defs.includes('chew-gate') && defs.includes('vp-puff') && defs.includes('vp-mumble') && defs.includes('vp-nod')).toBe(true)
   expect((defs.match(/r="65"/g) ?? []).length).toBe(1)
   expect(VECTOR_CSS.includes('vpFacePuff '+CHEW_PULSE_MS+'ms')).toBe(true)
-  expect(VECTOR_CSS.includes('24%{transform:scale(1.035,.985)') && VECTOR_CSS.includes('68%{transform:scale(1.025,.99)')).toBe(true)
-  expect(VECTOR_CSS.includes('.vp-face-puff,.vp-puff,.vp-mouth-scale,.vp-mumble,.vp-dip{animation:none!important;transform:none!important}')).toBe(true)
+  expect(VECTOR_CSS.includes('24%{transform:scale(1.065,.975)') && VECTOR_CSS.includes('68%{transform:scale(1.045,.982)') && VECTOR_CSS.includes('vpNod '+CHEW_PULSE_MS+'ms')).toBe(true)
+  expect(VECTOR_CSS.includes('.vp-face-puff,.vp-puff,.vp-mouth-scale,.vp-mumble,.vp-nod,.vp-dip{animation:none!important;transform:none!important}')).toBe(true)
 })
 
 test('only kB omits supplied vector arms; other poses retain them', () => {
@@ -97,4 +97,12 @@ test('sofa copies skip while anyone sits there or heads there',()=>{
 
 test('vector clumsy snack never slides the food away from fixed hands',()=>{
   expect(VECTOR_CSS.includes('.vp-rest .snack-object{animation:none!important}')).toBe(true)
+})
+
+test('vector sitters never roll the dieting personality; bunnies still can',()=>{
+  const kinds=new Set<string>(),bunny=new Set<string>()
+  for(let n=0;n<400;n++){kinds.add(snackProgram('v'+n,n*1237+11,true).kind);bunny.add(snackProgram('v'+n,n*1237+11).kind)}
+  expect(kinds.has('dieting')).toBe(false)
+  expect(kinds.size).toBe(5)
+  expect(bunny.has('dieting')).toBe(true)
 })

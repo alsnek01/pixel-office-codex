@@ -555,7 +555,7 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
     const gesture = resting && vector === undefined && cast !== undefined && opts.characters?.roster.includes(cast)
     const snacking = resting && !gesture
     // Rolled once per sit (walker + arrival): personality, tempo, foods, start delay.
-    const program = snackProgram(walker.id, walker.arriveAt)
+    const program = snackProgram(walker.id, walker.arriveAt, vector !== undefined)
     const spot = destOf(walker)
     const seatPose = TABLE_SEATS[spot] !== undefined ? 'kS'
       : SOFA_SEATS[spot] !== undefined || deskOfSpot(spot) !== undefined ? 'kF' : 'fS'

@@ -31,10 +31,13 @@ export const SNACK_SETTLE_MIN_MS = 1500
 export const SNACK_SETTLE_MAX_MS = 5000
 /** Foods over four snack cycles, one bit per cycle (0 carrot, 1 cake). */
 export const SNACK_FOOD_CYCLES = 4
-export const snackProgram = (id: string, arrivedAt: number): SnackProgram => {
+// Vector characters have no emotes, so the dieting hesitation (cookie held, question marks) reads as idle.
+const VECTOR_PERSONALITIES = SNACK_PERSONALITIES.filter(kind => kind !== 'dieting')
+export const snackProgram = (id: string, arrivedAt: number, vector = false): SnackProgram => {
   const roll = (salt: string): number => hashOf(`${id}@${arrivedAt}#${salt}`)
+  const kinds: readonly SnackPersonality[] = vector ? VECTOR_PERSONALITIES : SNACK_PERSONALITIES
   return {
-    kind: SNACK_PERSONALITIES[roll('kind') % SNACK_PERSONALITIES.length]!,
+    kind: kinds[roll('kind') % kinds.length]!,
     tempo: SNACK_TEMPO_MIN + (roll('tempo') % 1001) / 1000 * (SNACK_TEMPO_MAX - SNACK_TEMPO_MIN),
     settle: SNACK_SETTLE_MIN_MS + roll('settle') % (SNACK_SETTLE_MAX_MS - SNACK_SETTLE_MIN_MS + 1),
     foods: roll('food') % (1 << SNACK_FOOD_CYCLES),
