@@ -88,7 +88,7 @@ const step = async ($: EngineInterface): Promise<void> => {
   const sheet = characterSheet
   // Capacity casting for vector characters: people work while the frame has room.
   const fits = sheet?.columns.some(c => c.status === 'custom' && c.vector !== undefined)
-    ? (walkers: readonly OfficeWalker[], margin: number): boolean => vectorSceneFits({ ...scene, walkers: [...walkers] }, { characters: sheet, castConfig, daySeconds: localDaySeconds(now) }, margin)
+    ? (walkers: readonly OfficeWalker[], margin: number): boolean => vectorSceneFits({ ...scene, walkers: [...walkers] }, { characters: sheet, castConfig, activeCodex: new Set(connectedCodex(intent)), daySeconds: localDaySeconds(now) }, margin)
     : undefined
   const moved = advance(scene, intent, now, sheet?.roster, 0, Infinity, false, fits)
   const activeCodex = connectedCodex(intent)

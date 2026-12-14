@@ -144,6 +144,8 @@ Deno.test('capacity casting: a person walks out when room runs short and comes b
     const step = advance(scene, intent, now, roster, 0, Infinity, false, (ws, m) => fits(ws, m, now))
     scene = step.scene
     intent = dropWorkers(intent, step.departed)
+    // The frame never overflows.
+    assert.ok(fits(scene.walkers, 0, now))
     const looks = scene.walkers.map(w => w.appearance).filter(a => a !== undefined)
     assert.equal(new Set(looks).size, looks.length)
     const decoy = scene.walkers.find(w => w.id.startsWith(SWAP_PREFIX) && w.appearance !== undefined)

@@ -812,6 +812,22 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
     }
   }
 
+  // Guarantee: a tick never makes the frame overflow. Changes that would are held back one by one
+  // (they retry next tick): late arrivals wait at the door, a walk-out or a move starts a moment later.
+  if (capacity && isChanged && !fits!(walkers, 0)) {
+    const before = new Map(scene.walkers.map(w => [w.id, w]))
+    const human = (w: OfficeWalker): boolean => w.appearance !== undefined && !w.appearance.startsWith(BUNNY_SLOT)
+    const rank = (w: OfficeWalker): number => w.kind === 'janitor' ? 5 : !before.has(w.id) ? w.id.startsWith(SWAP_PREFIX) ? 1 : 0 : human(w) ? 2 : 3
+    for (const w of walkers.filter(one => before.get(one.id) !== one).sort((a, b) => rank(a) - rank(b))) {
+      if (fits!(walkers, 0)) break
+      const role = w.id.startsWith(SWAP_PREFIX) ? before.get(w.id.slice(SWAP_PREFIX.length)) : undefined
+      if (w.kind === 'janitor' && !before.has(w.id)) janitor = scene.janitor
+      walkers = role !== undefined ? walkers.map(one => one === w ? role : one)
+        : before.has(w.id) ? walkers.map(one => one === w ? before.get(w.id)! : one)
+        : walkers.filter(one => one !== w)
+    }
+  }
+
   const level = intent.percent
 
   if (level !== scene.level || intent.notes !== scene.notes || rotation !== scene.rotation) {
