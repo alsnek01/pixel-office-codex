@@ -212,17 +212,15 @@ test('a loaded one-character folder uses that cast first and a bunny for simulta
   expect(h.scene().walkers.find(w => w.id === 'helper')?.appearance).toBeUndefined()
 })
 
-test('by default bunny turns mix into a custom folder without duplicate art', async ($, on) => {
+test('with a custom folder the main is a character and helpers are bunnies', async ($, on) => {
   const h = setup(on)
   h.folder('characters')
   await sessionStart($)
   await h.clock.settle()
-  expect(h.scene().rotation?.order.slice().sort()).toEqual(['custom', '~bunny0'])
+  expect(h.scene().walkers.find(w => w.id === 'main')?.appearance).toBe('custom')
   await spawnHelper($)
   await h.clock.settle()
-  const looks = h.scene().walkers.map(w => w.appearance)
-  expect(looks.filter(a => a === 'custom')).toHaveLength(1)
-  expect(looks.filter(a => a === '~bunny0')).toHaveLength(1)
+  expect(h.scene().walkers.find(w => w.id === 'helper')?.appearance).toBeUndefined()
 })
 
 for (const tool of ['Bash', 'PowerShell', 'mcp__codex__codex'] as const) {

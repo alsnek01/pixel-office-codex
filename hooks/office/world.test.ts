@@ -109,6 +109,25 @@ Deno.test('with custom art, finished bunny helpers leave instead of resting; one
   }
 })
 
+Deno.test('main-only casting: main is always custom, helpers bunnies, at most one visitor', () => {
+  const roster = Array.from({ length: 9 }, (_, i) => 'cast-' + i)
+  let intent = ensureMain(emptyIntent(), 0)
+  let scene = emptyScene()
+  let visits = 0
+  for (let now = 0; now < 3_600_000; now += 2000) {
+    if (now % 900_000 === 450_000) for (let k = 0; k < 2; k += 1) intent = toolStarted(spawned(intent, `a${now}-${k}`, 'A', now), `a${now}-${k}`, `c${now}-${k}`, 'type', now)
+    const step = advance(scene, intent, now, roster, 0, 2, true)
+    scene = step.scene
+    intent = dropWorkers(intent, step.departed)
+    const main = scene.walkers.find(w => w.kind === 'main')
+    assert.ok(main?.appearance !== undefined && roster.includes(main.appearance))
+    assert.ok(scene.walkers.filter(w => w.kind !== 'main' && w.visitUntil === undefined).every(w => w.appearance === undefined))
+    assert.ok(scene.walkers.filter(w => w.visitUntil !== undefined).length <= 1)
+    visits = Math.max(visits, scene.walkers.filter(w => w.visitUntil !== undefined).length)
+  }
+  assert.equal(visits, 1)
+})
+
 Deno.test('an arriving worker takes over a seated visitor before using a fallback bunny', () => {
   const roster = ['one', 'two']
   let intent = ensureMain(emptyIntent(), 0)

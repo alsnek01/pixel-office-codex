@@ -516,7 +516,7 @@ const rotationOf = (
  * door leave, the janitor comes and goes. Returns the scene itself when nothing
  * moved, and the ids of the workers who went home.
  */
-export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, roster: readonly string[] = [], bunnySlots = 0, maxCustom = Infinity): { scene: OfficeScene; departed: string[] } => {
+export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, roster: readonly string[] = [], bunnySlots = 0, maxCustom = Infinity, mainOnly = false): { scene: OfficeScene; departed: string[] } => {
   const departed: string[] = []
   let isChanged = false
   let walkers: OfficeWalker[] = []
@@ -561,13 +561,17 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
       departed.push(walker.id)
       isChanged = true
     } else {
-      if (walker.appearance !== undefined && !availableCast.has(walker.appearance)) {
+      // Main-only casting: helpers and the janitor are bunnies, the main is never a bunny turn.
+      const offRole = mainOnly && walker.appearance !== undefined && (walker.appearance.startsWith(BUNNY_SLOT) || walker.kind !== 'main' && walker.visitUntil === undefined)
+      if (walker.appearance !== undefined && (offRole || !availableCast.has(walker.appearance))) {
         walker = without(walker, 'appearance')
         isChanged = true
       }
       // A missing individual appearance becomes an ordinary bunny until a free
       // replacement is available. Finish entering and resting before departure.
-      if (walker.visitUntil !== undefined && now >= Math.max(walker.visitUntil, walker.arriveAt + MIN_REST_MS) && walker.act !== 'leave') {
+      // Main-only casting: a visitor waits to leave until nobody else is walking (one walking character fits the frame).
+      const othersMoving = mainOnly && scene.walkers.some(one => one.id !== walker.id && now < one.arriveAt)
+      if (walker.visitUntil !== undefined && now >= Math.max(walker.visitUntil, walker.arriveAt + MIN_REST_MS) && walker.act !== 'leave' && !othersMoving) {
         const next: MovingWalker = settle(walker, { spot: 'din', act: 'leave' }, reroute(walker, 'din', now, 'leave'))
         next.previousPose = { spot: destOf(walker), act: walker.act }
         walker = next
@@ -580,8 +584,8 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
   if (rotation !== undefined) {
     // Fill old bunny fallbacks as soon as an appearance becomes free again.
     for (const [i, walker] of walkers.entries()) {
-      if (walker.appearance !== undefined) continue
-      const appearance = takeAppearance()
+      if (walker.appearance !== undefined || mainOnly && walker.kind !== 'main') continue
+      const appearance = takeAppearance(mainOnly)
       if (appearance !== undefined) { walkers[i] = { ...walker, appearance }; isChanged = true }
     }
   }
@@ -628,8 +632,8 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
         departed.push(id)
         continue
       }
-      const free = takeAppearance()
-      const resting = rotation !== undefined && free === undefined
+      const free = mainOnly ? worker.kind === 'main' ? takeAppearance(true) : undefined : takeAppearance()
+      const resting = rotation !== undefined && free === undefined && !mainOnly
         ? others.find(canReassign)
         : undefined
       if (resting !== undefined) {
@@ -704,8 +708,8 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
 
   if (!hasJanitor && janitor === undefined && intent.compactAt !== undefined && intent.compactAt > (cleanedAt ?? 0)) {
     const door = pointOf('din')
-    const free = takeAppearance()
-    const resting = rotation !== undefined && free === undefined ? walkers.find(canReassign) : undefined
+    const free = mainOnly ? undefined : takeAppearance()
+    const resting = rotation !== undefined && free === undefined && !mainOnly ? walkers.find(canReassign) : undefined
     // A visitor can answer a cleaning call too; keep its physical starting point.
     const entry = resting === undefined ? undefined : reroute(resting, 'din', now, 'leave')
     const round = entry === undefined ? walk(door, JANITOR_ROUTE, now, JANITOR_SPEED)
@@ -728,7 +732,8 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
     isChanged = true
   }
 
-  if (rotation !== undefined && now >= rotation.nextVisitAt) {
+  // Main-only casting: hold a due visit until nobody is walking.
+  if (rotation !== undefined && now >= rotation.nextVisitAt && !(mainOnly && walkers.some(one => now < one.arriveAt))) {
     rotation = { ...rotation, nextVisitAt: now + visitInterval('arrival:' + now) }
     const seats = REST_SEATS.filter(one => !walkers.some(walker => destOf(walker) === one))
     // Working people will need a break too. Leave capacity for each of them,
