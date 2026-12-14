@@ -4,10 +4,10 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, SessionContextUsage, Timer } from 'claude-code'
 
-import type { OfficeIntent } from '../types'
-import { describeOffice, renderOfficeLayers } from './office/scene'
+import type { OfficeIntent, OfficeWalker } from '../types'
+import { describeOffice, renderOfficeLayers, vectorSceneFits } from './office/scene'
 import { officeBackdrop, retimeOfficeLayers } from './office/backdrop'
-import { DEFAULT_MAX_CUSTOM, loadCastConfig } from './office/cast-config'
+import { loadCastConfig } from './office/cast-config'
 import type { CastConfig } from './office/cast-config'
 import { loadCharacterSheet } from './office/characters'
 import type { CharacterSheet } from './office/characters'
@@ -85,7 +85,12 @@ const step = async ($: EngineInterface): Promise<void> => {
   const now = await $.clock.now()
   const intent = await read($, intentAtom)
   const scene = await read($, sceneAtom)
-  const moved = advance(scene, intent, now, characterSheet?.roster, castConfig?.bunnies ?? 0, castConfig?.maxCustom ?? DEFAULT_MAX_CUSTOM, true)
+  const sheet = characterSheet
+  // Capacity casting for vector characters: people work while the frame has room.
+  const fits = sheet?.columns.some(c => c.status === 'custom' && c.vector !== undefined)
+    ? (walkers: readonly OfficeWalker[], margin: number): boolean => vectorSceneFits({ ...scene, walkers: [...walkers] }, { characters: sheet, castConfig, daySeconds: localDaySeconds(now) }, margin)
+    : undefined
+  const moved = advance(scene, intent, now, sheet?.roster, 0, Infinity, false, fits)
   const activeCodex = connectedCodex(intent)
   const sameCodex = JSON.stringify(activeCodex) === JSON.stringify(scene.activeCodex ?? [])
   const nextScene = moved.scene === scene && sameCodex ? scene : { ...moved.scene, activeCodex }

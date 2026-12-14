@@ -9,7 +9,7 @@ const assert = {
   ok: (value: unknown) => expect(value).toBeTruthy(),
 }
 
-import type { OfficeIntent, OfficeScene, OfficeWorker } from '../../types'
+import type { OfficeIntent, OfficeScene, OfficeWalker, OfficeWorker } from '../../types'
 import {
   MAIN,
   REST_MS,
@@ -29,6 +29,7 @@ import {
   toolStarted,
   turnEnded,
   turnStarted,
+  SWAP_PREFIX,
 } from './world'
 import { STATIONS } from './layout'
 
@@ -126,6 +127,32 @@ Deno.test('main-only casting: main is always custom, helpers bunnies, at most on
     visits = Math.max(visits, scene.walkers.filter(w => w.visitUntil !== undefined).length)
   }
   assert.equal(visits, 1)
+})
+
+Deno.test('capacity casting: a person walks out when room runs short and comes back when it is quiet', () => {
+  const roster = ['one', 'two', 'three']
+  // Fake frame: map 38k, a person 44k walking / 23k still, a bunny 9k; budget 120k.
+  const fits = (walkers: readonly OfficeWalker[], margin: number, at: number): boolean => 38_000 + walkers.reduce((sum, w) =>
+    sum + (w.appearance === undefined ? 16_000 : at < w.arriveAt ? 44_000 : 23_000), 0) + margin <= 120_000
+  let intent = ensureMain(emptyIntent(), 0)
+  let scene = emptyScene()
+  const seen = { decoy: false, bunnyReturn: false, backToPerson: false }
+  let decoyRole: string | undefined
+  for (let now = 0; now < 900_000; now += 1000) {
+    if (now === 60_000) for (const a of ['a1', 'a2', 'a3']) intent = toolStarted(spawned(intent, a, a, now), a, 'c' + a, 'type', now)
+    if (now === 400_000) for (const a of ['a1', 'a2', 'a3']) intent = { ...intent, workers: { ...intent.workers, [a]: { ...toolFinished(intent, a, 'c' + a, now).workers[a]!, doneAt: now } } }
+    const step = advance(scene, intent, now, roster, 0, Infinity, false, (ws, m) => fits(ws, m, now))
+    scene = step.scene
+    intent = dropWorkers(intent, step.departed)
+    const looks = scene.walkers.map(w => w.appearance).filter(a => a !== undefined)
+    assert.equal(new Set(looks).size, looks.length)
+    const decoy = scene.walkers.find(w => w.id.startsWith(SWAP_PREFIX) && w.appearance !== undefined)
+    if (decoy) { seen.decoy = true; decoyRole = decoy.id.slice(SWAP_PREFIX.length); assert.equal(decoy.act, 'leave') }
+    const role = decoyRole === undefined ? undefined : scene.walkers.find(w => w.id === decoyRole)
+    if (role && !decoy && role.appearance === undefined) seen.bunnyReturn = true
+    if (now > 500_000 && scene.walkers.find(w => w.id === 'main')?.appearance !== undefined) seen.backToPerson = true
+  }
+  assert.ok(seen.decoy && seen.bunnyReturn && seen.backToPerson)
 })
 
 Deno.test('an arriving worker takes over a seated visitor before using a fallback bunny', () => {

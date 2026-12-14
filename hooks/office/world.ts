@@ -46,6 +46,14 @@ export const VISIT_INTERVAL_MAX_MS = 600_000
 export const VISIT_STAY_MIN_MS = 300_000
 export const VISIT_STAY_MAX_MS = 600_000
 export const VISIT_GROUP_MAX = 1
+/** Capacity casting: the body that walks out while its role re-enters in another look. */
+export const SWAP_PREFIX = 'swap-'
+const CAPACITY_CHECK_MS = 10_000
+const CAPACITY_QUIET_MS = 20_000
+/** Spare characters kept free before a bunny is swapped back to a person. */
+const CAPACITY_MARGIN = 30_000
+/** A person leaves once fewer than this many characters remain, so its walk out still fits. */
+const CAPACITY_KEEP = 15_000
 const visitInterval = (seed: string): number =>
   VISIT_INTERVAL_MIN_MS + hashOf(seed) % (VISIT_INTERVAL_MAX_MS - VISIT_INTERVAL_MIN_MS + 1)
 
@@ -516,7 +524,12 @@ const rotationOf = (
  * door leave, the janitor comes and goes. Returns the scene itself when nothing
  * moved, and the ids of the workers who went home.
  */
-export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, roster: readonly string[] = [], bunnySlots = 0, maxCustom = Infinity, mainOnly = false): { scene: OfficeScene; departed: string[] } => {
+export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, roster: readonly string[] = [], bunnySlots = 0, maxCustom = Infinity, mainOnly = false,
+  fits?: (walkers: readonly OfficeWalker[], margin: number) => boolean): { scene: OfficeScene; departed: string[] } => {
+  // Capacity casting: custom art is used while the single-SVG frame has room; when
+  // it runs short a person strolls out and its role comes back as a bunny.
+  const capacity = fits !== undefined
+  const returning = new Set<string>(), promoted = new Set<string>()
   const departed: string[] = []
   let isChanged = false
   let walkers: OfficeWalker[] = []
@@ -542,6 +555,11 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
     if (worker.kind === 'main') return 'rest'
     return worker.kind === 'sub' && worker.doneAt !== undefined ? 'leave' : act
   }
+  const swapOut = (one: OfficeWalker): OfficeWalker => {
+    const leaving: MovingWalker = settle({ ...one, id: SWAP_PREFIX + one.id, kind: 'sub', visitUntil: now }, { spot: 'din', act: 'leave' }, reroute(one, 'din', now, 'leave'))
+    if (now >= one.arriveAt) leaving.previousPose = { spot: destOf(one), act: one.act }
+    return leaving
+  }
   const canReassign = (one: OfficeWalker): boolean => one.appearance !== undefined && (
     one.visitUntil !== undefined || (one.act === 'idle' && intent.workers[one.id]?.doneAt !== undefined)
   )
@@ -556,6 +574,8 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
       cleanedAt = now
       isChanged = true
     } else if (walker.visitUntil !== undefined && (isHome || availableCast.size === 0)) {
+      // A person who left for room returns as a bunny; a bunny who stepped out returns as a person.
+      if (walker.id.startsWith(SWAP_PREFIX)) (walker.appearance === undefined ? promoted : returning).add(walker.id.slice(SWAP_PREFIX.length))
       isChanged = true
     } else if (walker.kind !== 'janitor' && isHome && !recalled) {
       departed.push(walker.id)
@@ -584,7 +604,7 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
   if (rotation !== undefined) {
     // Fill old bunny fallbacks as soon as an appearance becomes free again.
     for (const [i, walker] of walkers.entries()) {
-      if (walker.appearance !== undefined || mainOnly && walker.kind !== 'main') continue
+      if (walker.appearance !== undefined || capacity || mainOnly && walker.kind !== 'main') continue
       const appearance = takeAppearance(mainOnly)
       if (appearance !== undefined) { walkers[i] = { ...walker, appearance }; isChanged = true }
     }
@@ -632,8 +652,11 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
         departed.push(id)
         continue
       }
-      const free = mainOnly ? worker.kind === 'main' ? takeAppearance(true) : undefined : takeAppearance()
-      const resting = rotation !== undefined && free === undefined && !mainOnly
+      // Capacity casting: wait while this role's previous body is still walking out.
+      if (capacity && walkers.some(one => one.id === SWAP_PREFIX + id)) continue
+      // A role that just walked out to make room comes back as a bunny.
+      const free = capacity ? returning.has(id) ? undefined : takeAppearance(true) : mainOnly ? worker.kind === 'main' ? takeAppearance(true) : undefined : takeAppearance()
+      const resting = rotation !== undefined && free === undefined && !mainOnly && !capacity
         ? others.find(canReassign)
         : undefined
       if (resting !== undefined) {
@@ -646,7 +669,8 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
       }
       const spot = pickSpot({ kind: worker.kind, route: [] }, act, others)
       const isMain = worker.kind === 'main'
-      const start = isMain ? pointOf(spot.spot) : pointOf('din')
+      const fromDoor = !isMain || returning.has(id) || promoted.has(id)
+      const start = fromDoor ? pointOf('din') : pointOf(spot.spot)
       const born: MovingWalker = settle(
         {
           id,
@@ -664,7 +688,7 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
         },
         spot,
         resting === undefined
-          ? walk(start, isMain ? [spot.spot] : routeBetween('din', spot.spot), now, SPEED, spot.act)
+          ? walk(start, fromDoor ? routeBetween('din', spot.spot) : [spot.spot], now, SPEED, spot.act)
           : reroute(resting, spot.spot, now, spot.act),
       )
       if (resting !== undefined && now >= resting.arriveAt) born.previousPose = { spot: destOf(resting), act: resting.act }
@@ -708,8 +732,8 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
 
   if (!hasJanitor && janitor === undefined && intent.compactAt !== undefined && intent.compactAt > (cleanedAt ?? 0)) {
     const door = pointOf('din')
-    const free = mainOnly ? undefined : takeAppearance()
-    const resting = rotation !== undefined && free === undefined && !mainOnly ? walkers.find(canReassign) : undefined
+    const free = mainOnly || capacity ? undefined : takeAppearance()
+    const resting = rotation !== undefined && free === undefined && !mainOnly && !capacity ? walkers.find(canReassign) : undefined
     // A visitor can answer a cleaning call too; keep its physical starting point.
     const entry = resting === undefined ? undefined : reroute(resting, 'din', now, 'leave')
     const round = entry === undefined ? walk(door, JANITOR_ROUTE, now, JANITOR_SPEED)
@@ -733,7 +757,7 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
   }
 
   // Main-only casting: hold a due visit until nobody is walking.
-  if (rotation !== undefined && now >= rotation.nextVisitAt && !(mainOnly && walkers.some(one => now < one.arriveAt))) {
+  if (rotation !== undefined && now >= rotation.nextVisitAt && !((mainOnly || capacity) && walkers.some(one => now < one.arriveAt))) {
     rotation = { ...rotation, nextVisitAt: now + visitInterval('arrival:' + now) }
     const seats = REST_SEATS.filter(one => !walkers.some(walker => destOf(walker) === one))
     // Working people will need a break too. Leave capacity for each of them,
@@ -752,6 +776,38 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
           id: `cast-visitor-${now}-${i}`, kind: 'sub', cast: 'plain', look: 0, title: 'Visitor', act: 'idle',
           seat, bornAt: now, appearance, visitUntil, ...route,
         })
+      }
+    }
+  }
+
+  if (capacity && rotation !== undefined && (isChanged || rotation !== scene.rotation || now % CAPACITY_CHECK_MS < 1000)) {
+    const human = (w: OfficeWalker): boolean => w.appearance !== undefined && !w.appearance.startsWith(BUNNY_SLOT)
+    const isDecoy = (w: OfficeWalker): boolean => w.id.startsWith(SWAP_PREFIX)
+    const newcomers = new Set(walkers.filter(w => w.bornAt === now && human(w)).map(w => w.id))
+    // 1. A person joins only with room to spare for everyone else to walk; otherwise a bunny comes (a guest stays away).
+    if (newcomers.size && !fits!(walkers, CAPACITY_MARGIN)) {
+      walkers = walkers.flatMap(w => !newcomers.has(w.id) ? [w] : w.visitUntil !== undefined ? [] : [without(w, 'appearance')])
+      isChanged = true
+    }
+    // 2. Short of room: the least busy person strolls out (one per tick); a bunny takes the role after it has gone.
+    const settled = walkers.filter(w => !isDecoy(w))
+    if (!fits!(settled, CAPACITY_KEEP)) {
+      const order = (w: OfficeWalker): number => w.visitUntil !== undefined ? 0 : w.act === 'idle' || w.act === 'rest' ? 1 : w.kind === 'main' ? 3 : 2
+      const person = settled.filter(w => human(w) && w.act !== 'leave').sort((a, b) => order(a) - order(b))[0]
+      if (person !== undefined) {
+        walkers = walkers.map(w => w.id === person.id ? swapOut(w) : w)
+        // Bunnies arriving this tick wait at the door until the person has left.
+        walkers = walkers.filter(w => !(w.bornAt === now && !human(w) && w.visitUntil === undefined && intent.workers[w.id] !== undefined && w.id !== person.id))
+        isChanged = true
+      }
+    } else if (now % CAPACITY_CHECK_MS < 1000 && walkers.every(w => now >= w.arriveAt + CAPACITY_QUIET_MS && !isDecoy(w))) {
+      // 3. Quiet with room to spare: a working bunny steps out so a person can take its place.
+      const bunny = walkers.filter(w => !human(w) && w.kind !== 'janitor' && w.visitUntil === undefined && w.act !== 'leave')
+        .sort((a, b) => Number(b.kind === 'main') - Number(a.kind === 'main'))[0]
+      const next = bunny === undefined ? undefined : rotation.order.find(key => !key.startsWith(BUNNY_SLOT) && !walkers.some(w => w.appearance === key))
+      if (bunny !== undefined && next !== undefined) {
+        const trial = walkers.map(w => w.id === bunny.id ? { ...w, appearance: next, ...walk(pointOf('din'), routeBetween('din', destOf(w)), now, SPEED, w.act) } : w)
+        if (fits!(trial, CAPACITY_MARGIN)) { walkers = walkers.map(w => w.id === bunny.id ? swapOut(w) : w); isChanged = true }
       }
     }
   }

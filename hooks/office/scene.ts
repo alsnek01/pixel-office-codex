@@ -755,6 +755,15 @@ const renderVectorOffice = (scene: OfficeScene, now: number, opts: OfficeRenderO
   return svg
 }
 
+/** Whether every custom character of `scene` fits one full-detail frame (no walk compaction,
+ * no bunny fallback) across its whole timeline, with `margin` characters to spare. */
+export const vectorSceneFits = (scene: OfficeScene, opts: OfficeRenderOptions, margin = 0): boolean => {
+  if (!hasVectors(opts.characters)) return true
+  const anchor = scene.walkers.length ? Math.max(...scene.walkers.map(w => w.departAt)) : 0
+  const times = [...new Set([anchor, ...scene.walkers.flatMap(w => [w.arriveAt, w.arriveAt + 520]).filter(at => at >= anchor)])]
+  return times.every(at => renderOfficeMarkup(scene, at, { ...opts, snapshot: false, compactWalk: false }, 0, false).length + 48 <= VECTOR_BUDGET - VECTOR_RESERVE - margin)
+}
+
 /** Prefer one complete CSS timeline. Overflow has two fixed semantic layers. */
 export const renderOfficeLayers = (scene: OfficeScene, now: number, opts: OfficeRenderOptions = {}): string[] => {
   if (hasVectors(opts.characters)) return [renderVectorOffice(scene, now, opts)]
