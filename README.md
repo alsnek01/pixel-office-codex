@@ -128,9 +128,10 @@ claude plugin install pixel-office-codex --marketplace alsnek01/pixel-office-cod
 - `viewBox="0 0 288 4608"`, 셀 288×384, 중심 x=144, 발 기준선 y=368
 - 12포즈 순서: `fS fA fB bS bA bB sS sA kB kF kS rd`, 각 그룹은 `translate(0 384×행번호)` 사용함
 - 필수 파츠: `body head eyes-open mouth`, `kF`·`kS`에는 `arm-l arm-r` 추가
-- 선택 파츠: `eyes-closed mouth-open mouth-smile cheeks mouth-chew-a mouth-chew-b cheek-chew-a cheek-chew-b`, 생략 시 기본 표정·입 크기 변화로 대응함
+- 선택 파츠: `eyes-closed mouth-open mouth-smile cheeks mouth-chew-a mouth-chew-b cheek-chew-a cheek-chew-b cheek-base`, 생략 시 기본 표정·입 크기 변화로 대응함
 - `mouth-chew-a`·`mouth-chew-b`는 fS·kF·kS에 둘 다 있을 때만 씹기 입으로 사용함: a(다문 입) 0.3초 → b(벌린 입) 0.15초 → a 0.3초 → 기본 입 0.15초 반복 (0.9초 주기), 이때 `cheeks`(볼터치)는 움직이지 않음
-- `cheek-chew-a`·`cheek-chew-b`: 씹는 입 a·b와 같은 박자로 보이는 볼 덮개(볼 윤곽이 부푼 그림), 씹는 입 두 장이 있을 때만 사용함
+- `cheek-chew-a`·`cheek-chew-b`: 씹는 동안 얼굴 윤곽을 바꾸는 볼·턱 그림, a는 다문 입과, b는 벌린 입·기본 입 구간과 함께 표시함 (씹는 입 두 장이 있을 때만 사용)
+- `cheek-base`: 평소 얼굴 윤곽, 볼 그림 a·b가 모두 있으면 씹는 동안 숨기고 a·b로 교체함
 - 허용 도형: `g path circle ellipse rect polygon polyline line`, 단색·숫자 좌표와 translate/scale/rotate/matrix만 허용함
 - 스크립트·스타일·외부 참조·이미지·텍스트·필터·마스크·그라디언트·엔티티·주석 금지, 파일 512 KiB·포즈 12 KiB 이하
 - 권장 크기: 포즈당 6~10 KB, 글자 수는 그림 크기가 아니라 도형 수·곡선 점 수·색 단계로 정해짐

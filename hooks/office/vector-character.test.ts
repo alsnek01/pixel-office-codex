@@ -92,6 +92,23 @@ test('paired chew frames replace mouth scaling on eating poses only', () => {
   expect(nestedDefs.includes('vp-blink-open') && nestedDefs.includes('vp-blink-closed') && nestedDefs.includes('vp-face-puff')).toBe(true)
 })
 
+test('replacement cheeks hide the base face only when a complete chew pair is available', () => {
+  const mouthFrames = ['a', 'b'].map(k => `<g id="mouth-chew-${k}" display="none"><ellipse cx="147" cy="181" rx="4" ry="3"/></g>`).join('')
+  const base = '<g id="cheek-base"><circle cx="144" cy="150" r="65" fill="#edc8a5"/></g>'
+  const overlays = ['a', 'b'].map(k => `<g id="cheek-chew-${k}" display="none"><ellipse cx="144" cy="150" rx="68" ry="65" fill="#edc8a5"/></g>`)
+  const sample = (faces: string): string => source.replace(/<g id="head">[^<]*<circle[^>]*\/><\/g>/, `<g id="head">${base}${faces}</g>`)
+    .replace('<g id="mouth">', mouthFrames + '<g id="mouth">')
+  const render = (faces: string): string => vectorDefinitions([{ id: 'cs0fS', pose: readVectorCharacter(sample(faces)).poses[0]! }])
+  const complete = render(overlays.join(''))
+  expect(complete).toContain('class="chew-rest"><g class="vp-cheek-base"')
+  expect(complete).toContain('vp-cheek-chew-a')
+  expect(complete).toContain('vp-cheek-chew-b')
+  const incomplete = render(overlays[0]!)
+  expect(incomplete).toContain('vp-cheek-base')
+  expect(incomplete).not.toContain('class="chew-rest"><g class="vp-cheek-base"')
+  expect(incomplete).not.toContain('vp-cheek-chew-a')
+})
+
 test('optional expression absence degrades gracefully and exact subtrees share definitions', () => {
   const without = source.replace(/<g id="(?:mouth-open|mouth-smile|eyes-closed)"[^>]*>[\s\S]*?<\/g>/g, '')
   const vector = readVectorCharacter(without)

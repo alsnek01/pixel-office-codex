@@ -7,7 +7,7 @@ type Node = { tag: string; attrs: Record<string, string>; children: Node[]; star
 export type VectorPose = { tree: Node; before: number; geometryAfter: number; after: number; mouth: readonly [number, number] }
 export type VectorCharacter = { poses: readonly VectorPose[] }
 const OPTIONAL_HIDDEN = new Set(['eyes-closed', 'mouth-open', 'mouth-smile', 'mouth-chew-a', 'mouth-chew-b', 'cheek-chew-a', 'cheek-chew-b'])
-const PARTS = new Set(['body', 'head', 'eyes-open', 'mouth', 'cheeks', 'arm-l', 'arm-r', ...OPTIONAL_HIDDEN])
+const PARTS = new Set(['body', 'head', 'eyes-open', 'mouth', 'cheeks', 'cheek-base', 'arm-l', 'arm-r', ...OPTIONAL_HIDDEN])
 const CHEW_POSES: ReadonlySet<SheetPose> = new Set(['fS', 'kF', 'kS'])
 const TAGS = new Set(['svg', 'g', 'path', 'circle', 'ellipse', 'rect', 'polygon', 'polyline', 'line'])
 const NUM = /[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g
@@ -195,7 +195,8 @@ const animateParts = (root: Node, pose: SheetPose): Node => {
     const id = node.attrs.id
     if (pose === 'kB' && (id === 'arm-l' || id === 'arm-r')) return []
     if (id && node.children.length === 0) return []
-    // Optional cheek overlays follow the same two-frame clock as the chew mouth.
+    // A replaceable face is visible through the rest gate when the cheek pair takes over.
+    if (id === 'cheek-base') return chewFrames.length && cheekFrames ? [group({ class: 'chew-rest' }, [part(node)])] : [part(node)]
     if ((id === 'cheek-chew-a' || id === 'cheek-chew-b') && chewFrames.length && cheekFrames) return [group({ class: 'chew-gate' }, [part(node)])]
     if (id && OPTIONAL_HIDDEN.has(id)) return []
     if (id === 'eyes-open') {
