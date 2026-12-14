@@ -655,7 +655,7 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
       // Capacity casting: wait while this role's previous body is still walking out.
       if (capacity && walkers.some(one => one.id === SWAP_PREFIX + id)) continue
       // A role that just walked out to make room comes back as a bunny.
-      const free = capacity ? returning.has(id) ? undefined : takeAppearance(true) : mainOnly ? worker.kind === 'main' ? takeAppearance(true) : undefined : takeAppearance()
+      const free = capacity ? returning.has(id) || walkers.some(one => one.id.startsWith(SWAP_PREFIX) && one.appearance !== undefined) ? undefined : takeAppearance(true) : mainOnly ? worker.kind === 'main' ? takeAppearance(true) : undefined : takeAppearance()
       const resting = rotation !== undefined && free === undefined && !mainOnly && !capacity
         ? others.find(canReassign)
         : undefined
@@ -817,7 +817,8 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
   if (capacity && isChanged && !fits!(walkers, 0)) {
     const before = new Map(scene.walkers.map(w => [w.id, w]))
     const human = (w: OfficeWalker): boolean => w.appearance !== undefined && !w.appearance.startsWith(BUNNY_SLOT)
-    const rank = (w: OfficeWalker): number => w.kind === 'janitor' ? 5 : !before.has(w.id) ? w.id.startsWith(SWAP_PREFIX) ? 1 : 0 : human(w) ? 2 : 3
+    // A person already walking out keeps going; the move that needs its room waits instead.
+    const rank = (w: OfficeWalker): number => w.kind === 'janitor' ? 5 : !before.has(w.id) ? w.id.startsWith(SWAP_PREFIX) ? 2 : 0 : human(w) ? 1 : 3
     for (const w of walkers.filter(one => before.get(one.id) !== one).sort((a, b) => rank(a) - rank(b))) {
       if (fits!(walkers, 0)) break
       const role = w.id.startsWith(SWAP_PREFIX) ? before.get(w.id.slice(SWAP_PREFIX.length)) : undefined
