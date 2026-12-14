@@ -11,10 +11,13 @@ export type CastConfig = {
   motions: ReadonlyMap<string, readonly RestMotion[]>
   /** Bunny turns mixed into the custom rotation; default is one per custom character. */
   bunnies?: number
+  /** Custom characters on screen at once; default DEFAULT_MAX_CUSTOM. */
+  maxCustom?: number
 }
 
 const MAX_MOTIONS = 4
 export const MAX_BUNNY_SLOTS = 9
+export const DEFAULT_MAX_CUSTOM = 2
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 const isMotion = (value: unknown): value is RestMotion =>
@@ -34,7 +37,8 @@ export const parseCastConfig = (source: string): CastConfig => {
     }
   }
   const bunnies = typeof value.bunnies === 'number' && Number.isInteger(value.bunnies) && value.bunnies >= 0 && value.bunnies <= MAX_BUNNY_SLOTS ? value.bunnies : undefined
-  return { motions, ...(bunnies === undefined ? {} : { bunnies }) }
+  const maxCustom = typeof value.maxCustom === 'number' && Number.isInteger(value.maxCustom) && value.maxCustom >= 1 && value.maxCustom <= 10 ? value.maxCustom : undefined
+  return { motions, ...(bunnies === undefined ? {} : { bunnies }), ...(maxCustom === undefined ? {} : { maxCustom }) }
 }
 
 /** Optional settings are local to the sheet. The caller loads these only with a valid PNG. */

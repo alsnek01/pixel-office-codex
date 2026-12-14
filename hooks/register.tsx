@@ -7,7 +7,7 @@ import type { EngineInterface, Register, SessionContextUsage, Timer } from 'clau
 import type { OfficeIntent } from '../types'
 import { describeOffice, renderOfficeLayers } from './office/scene'
 import { officeBackdrop, retimeOfficeLayers } from './office/backdrop'
-import { loadCastConfig } from './office/cast-config'
+import { DEFAULT_MAX_CUSTOM, loadCastConfig } from './office/cast-config'
 import type { CastConfig } from './office/cast-config'
 import { loadCharacterSheet } from './office/characters'
 import type { CharacterSheet } from './office/characters'
@@ -85,7 +85,7 @@ const step = async ($: EngineInterface): Promise<void> => {
   const now = await $.clock.now()
   const intent = await read($, intentAtom)
   const scene = await read($, sceneAtom)
-  const moved = advance(scene, intent, now, characterSheet?.roster, castConfig?.bunnies ?? characterSheet?.roster.length ?? 0)
+  const moved = advance(scene, intent, now, characterSheet?.roster, castConfig?.bunnies ?? characterSheet?.roster.length ?? 0, castConfig?.maxCustom ?? DEFAULT_MAX_CUSTOM)
   const activeCodex = connectedCodex(intent)
   const sameCodex = JSON.stringify(activeCodex) === JSON.stringify(scene.activeCodex ?? [])
   const nextScene = moved.scene === scene && sameCodex ? scene : { ...moved.scene, activeCodex }

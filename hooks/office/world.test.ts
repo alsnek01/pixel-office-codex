@@ -74,6 +74,24 @@ Deno.test('bunny slots never arrive as idle cafe visitors', () => {
   assert.equal(advance(emptyScene(), intent, 0, [], 2).scene.rotation, undefined)
 })
 
+Deno.test('a custom cap keeps at most two characters on screen while nine rotate', () => {
+  const roster = Array.from({ length: 9 }, (_, i) => 'cast-' + i)
+  let intent = ensureMain(emptyIntent(), 0)
+  let scene = emptyScene()
+  const seen = new Set<string>()
+  for (let now = 0; now < 3_600_000; now += 2000) {
+    if (now % 600_000 === 300_000) for (let k = 0; k < 3; k += 1) intent = toolStarted(spawned(intent, `a${now}-${k}`, 'A', now), `a${now}-${k}`, `c${now}-${k}`, 'type', now)
+    const step = advance(scene, intent, now, roster, 9, 2)
+    scene = step.scene
+    intent = dropWorkers(intent, step.departed)
+    const custom = scene.walkers.map(one => one.appearance).filter(a => a !== undefined && !a.startsWith('~bunny'))
+    assert.ok(custom.length <= 2)
+    assert.equal(new Set(custom).size, custom.length)
+    custom.forEach(a => seen.add(a!))
+  }
+  assert.ok(seen.size >= 4)
+})
+
 Deno.test('an arriving worker takes over a seated visitor before using a fallback bunny', () => {
   const roster = ['one', 'two']
   let intent = ensureMain(emptyIntent(), 0)

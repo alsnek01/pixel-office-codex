@@ -516,7 +516,7 @@ const rotationOf = (
  * door leave, the janitor comes and goes. Returns the scene itself when nothing
  * moved, and the ids of the workers who went home.
  */
-export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, roster: readonly string[] = [], bunnySlots = 0): { scene: OfficeScene; departed: string[] } => {
+export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, roster: readonly string[] = [], bunnySlots = 0, maxCustom = Infinity): { scene: OfficeScene; departed: string[] } => {
   const departed: string[] = []
   let isChanged = false
   let walkers: OfficeWalker[] = []
@@ -527,7 +527,9 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
   const takeAppearance = (customOnly = false): string | undefined => {
     if (rotation === undefined) return undefined
     const inUse = new Set(walkers.map(walker => walker.appearance))
-    const choice = rotation.order.find(key => !inUse.has(key) && !(customOnly && key.startsWith(BUNNY_SLOT)))
+    // At most maxCustom custom characters share the room; the rest start as bunnies.
+    const full = [...inUse].filter(key => key !== undefined && !key.startsWith(BUNNY_SLOT)).length >= maxCustom
+    const choice = rotation.order.find(key => !inUse.has(key) && (key.startsWith(BUNNY_SLOT) ? !customOnly : !full))
     if (choice !== undefined) rotation = { ...rotation, order: [...rotation.order.filter(key => key !== choice), choice] }
     return choice
   }
