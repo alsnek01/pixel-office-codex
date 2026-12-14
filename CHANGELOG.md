@@ -2,6 +2,10 @@
 
 Each version is a git tag (`vX.Y.Z`) and a GitHub release. Pin the one you have reviewed.
 
+## 0.14.5 — 2026-12-14
+
+- 타입 검사 경고 2건 정리 (가구 가림 좌석 집합, 테스트 비교식), 동작 변화 없음
+
 ## 0.14.4 — 2026-12-14
 
 - 벡터 선택 파츠 cheek-base 지원: 볼 그림 a·b가 모두 있으면 씹는 동안 평소 얼굴 윤곽을 숨기고 a·b로 교체

@@ -74,7 +74,7 @@ test('server plant copy repaints behind its floor depth and releases in front',(
 test('front occluders cover desks, chairs, all plants, cafe tables and sofa; own cafe seat keeps knee overlay',()=>{
   for(const depth of [109,159,123,173,88,108,154,97,112,105,135,131,146,158,188,160,190]) expect(VECTOR_OCCLUDERS.some(o=>o.y===depth)).toBe(true)
   const seated=vectorOcclusion();seated.wrap('<g/>',97,0,[313,339])
-  const table=VECTOR_OCCLUDERS.findIndex(o=>'table' in o && o.table===0)
+  const table=VECTOR_OCCLUDERS.findIndex(o=>'table' in o && (o.table as number | string)===0)
   expect(seated.defs().includes('href="#vf'+table+'"')).toBe(false)
 })
 
