@@ -45,7 +45,7 @@ export const VISIT_INTERVAL_MAX_MS = 600_000
 /** Each visitor's stay starts on arrival at its seat. */
 export const VISIT_STAY_MIN_MS = 300_000
 export const VISIT_STAY_MAX_MS = 600_000
-export const VISIT_GROUP_MAX = 3
+export const VISIT_GROUP_MAX = 1
 const visitInterval = (seed: string): number =>
   VISIT_INTERVAL_MIN_MS + hashOf(seed) % (VISIT_INTERVAL_MAX_MS - VISIT_INTERVAL_MIN_MS + 1)
 
@@ -533,6 +533,15 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
     if (choice !== undefined) rotation = { ...rotation, order: [...rotation.order.filter(key => key !== choice), choice] }
     return choice
   }
+  // With custom characters on, bunnies never take a lounge break: helpers go home.
+  const actOf = (worker: OfficeWorker, walker: OfficeWalker | undefined): OfficeAct => {
+    const act = desiredAct(worker, now)
+    const bunny = walker?.appearance === undefined || walker.appearance.startsWith(BUNNY_SLOT)
+    if (act !== 'idle' || rotation === undefined || !bunny) return act
+    // A bunny main waits at its desk; the lounge belongs to custom characters.
+    if (worker.kind === 'main') return 'rest'
+    return worker.kind === 'sub' && worker.doneAt !== undefined ? 'leave' : act
+  }
   const canReassign = (one: OfficeWalker): boolean => one.appearance !== undefined && (
     one.visitUntil !== undefined || (one.act === 'idle' && intent.workers[one.id]?.doneAt !== undefined)
   )
@@ -540,7 +549,7 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
   for (let walker of scene.walkers) {
     const isHome = walker.act === 'leave' && destOf(walker) === 'din' && now >= walker.arriveAt
     const worker = intent.workers[walker.id]
-    const recalled = worker !== undefined && desiredAct(worker, now) !== 'leave'
+    const recalled = worker !== undefined && actOf(worker, walker) !== 'leave'
 
     if (walker.kind === 'janitor' && now >= walker.arriveAt) {
       janitor = undefined
@@ -608,7 +617,7 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
     if (reassigned.has(id)) continue
     const worker = intent.workers[id]
     const current = walkers.find(walker => walker.id === id)
-    const requested: OfficeAct = worker === undefined ? 'leave' : desiredAct(worker, now)
+    const requested: OfficeAct = worker === undefined ? 'leave' : actOf(worker, current)
     const finishingEntry = requested === 'leave' && worker?.doneAt !== undefined && current?.act === 'idle' && now < current.arriveAt + MIN_REST_MS
     const act = finishingEntry ? 'idle' : requested
     makeRoom(id, act)
@@ -725,7 +734,8 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
     // Working people will need a break too. Leave capacity for each of them,
     // with at least one spare seat even while the room is currently quiet.
     const pending = Object.entries(intent.workers).filter(([id, worker]) => desiredAct(worker, now) !== 'leave' && !walkers.some(w => w.id === id && REST_SEATS.includes(destOf(w)))).length
-    const capacity = Math.max(0, seats.length - Math.max(1, pending))
+    // One spare character visits at a time; an occupied turn skips this opportunity.
+    const capacity = walkers.some(w => w.visitUntil !== undefined) ? 0 : Math.max(0, seats.length - Math.max(1, pending))
     const groupSize = 1 + hashOf('group:' + now) % VISIT_GROUP_MAX
     for (const [i, seat] of seats.slice(0, Math.min(groupSize, capacity)).entries()) {
       // Bunny turns are for work only; idle cafe visits are custom characters.

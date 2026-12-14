@@ -92,6 +92,23 @@ Deno.test('a custom cap keeps at most two characters on screen while nine rotate
   assert.ok(seen.size >= 4)
 })
 
+Deno.test('with custom art, finished bunny helpers leave instead of resting; one visitor at a time', () => {
+  const roster = ['one', 'two']
+  let intent = ensureMain(emptyIntent(), 0)
+  let scene = emptyScene()
+  intent = toolStarted(spawned(intent, 'h1', 'H', 0), 'h1', 'c1', 'type', 0)
+  for (let now = 0; now < 1_800_000; now += 1000) {
+    if (now === 60_000) intent = toolFinished(intent, 'h1', 'c1', now)
+    if (now === 61_000) intent = { ...intent, workers: { ...intent.workers, h1: { ...intent.workers.h1!, doneAt: now } } }
+    const step = advance(scene, intent, now, roster, 2, 2)
+    scene = step.scene
+    intent = dropWorkers(intent, step.departed)
+    assert.ok(scene.walkers.filter(w => w.visitUntil !== undefined).length <= 1)
+    const h = scene.walkers.find(w => w.id === 'h1')
+    if (h && now > 61_000 && (h.appearance === undefined || h.appearance.startsWith('~bunny'))) assert.notEqual(h.act, 'idle')
+  }
+})
+
 Deno.test('an arriving worker takes over a seated visitor before using a fallback bunny', () => {
   const roster = ['one', 'two']
   let intent = ensureMain(emptyIntent(), 0)

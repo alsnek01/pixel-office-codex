@@ -4,7 +4,7 @@ import { advance, emptyScene, emptyIntent, ensureMain, spawned, toolStarted, des
 import { SUB_SEATS } from './layout'
 import { renderOffice } from './scene'
 
-test('fake clock: arrivals and individual seated stays are five to ten minutes, with small groups', async (_, on) => {
+test('fake clock: arrivals and individual seated stays are five to ten minutes, one visitor at a time', async (_, on) => {
   const clock = mock.clock(on, { now: 0 })
   const roster = Array.from({ length: 12 }, (_, i) => 'cast-' + i)
   const intent = ensureMain(emptyIntent(), 0)
@@ -37,7 +37,7 @@ test('fake clock: arrivals and individual seated stays are five to ten minutes, 
     expect(scene.walkers.filter(w => w.visitUntil !== undefined).every(w => w.appearance !== undefined)).toBe(true)
     priorArrival = due
   }
-  expect(largestGroup > 1).toBe(true)
+  expect(largestGroup).toBe(1)
   expect(stays.size > 1 && intervals.size > 1).toBe(true)
 })
 
