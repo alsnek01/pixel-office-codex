@@ -5,7 +5,7 @@ import { readVectorCharacter, vectorDefinitions } from './vector-character'
 import { syntheticVector } from './vector-fixture'
 import { POSES } from './sheet-layout'
 import { VECTOR_CSS, vectorSnackGesture } from './vector-motion'
-import { CHEW_PULSE_MS, snackProgram } from './snack-program'
+import { CHEW_PULSE_MS, SNACK_PERSONALITIES, snackCss, snackProgram } from './snack-program'
 import { snackGesture } from './snack'
 import { departureFeel } from './game-feel'
 import { socialFrame } from './social'
@@ -93,6 +93,10 @@ test('sofa copies skip while anyone sits there or heads there',()=>{
   expect(free.defs().includes('id="vf'+sofa+'"')).toBe(true)
   const busy=vectorOcclusion(new Set(['sofa']));busy.wrap('<g/>',150,undefined,[315,345],160)
   expect(busy.defs().includes('id="vf'+sofa+'"')).toBe(false)
+})
+
+test('no personality drops the snack to the floor',()=>{
+  for(const kind of SNACK_PERSONALITIES)expect(snackCss(kind).includes('snackDrop')||snackCss(kind).includes('--snack-object')).toBe(false)
 })
 
 test('vector clumsy snack never slides the food away from fixed hands',()=>{

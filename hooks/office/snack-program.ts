@@ -64,7 +64,6 @@ export const snackHappyWindows = (kind: SnackPersonality): EventWindow[] => {
 }
 export const snackEmotes = (kind: SnackPersonality): EmoteEvent[] => [
   ...snackHappyWindows(kind).map(([at]) => ({ kind: 'heart' as const, at })),
-  ...(kind === 'clumsy' ? [{ kind: 'sweat' as const, at: 22_200 }] : []),
   ...(kind === 'dieting' ? [{ kind: 'question' as const, at: 8000 }, { kind: 'question' as const, at: 21_000 }] : []),
 ]
 /** Exactly one food silhouette, including the sequential second carrot. */
@@ -105,17 +104,14 @@ export const snackCss = (kind: SnackPersonality): string => {
   css += `@keyframes ${name}Body{0%,100%{transform:none}`
   if (kind === 'lively') for (const at of [11_300, 11_850, 12_400]) css += `${p(at)}{transform:scale(1.025,.97)}${p(at + 170)}{transform:translateY(-.65px) scale(.99,1.02)}${p(at + 450)}{transform:none}`
   else if (kind === 'shy') css += `${p(start + 500)},${p(finish)}{transform:skewX(-3deg) scaleX(.96)}${p(finish + 600)}{transform:none}`
-  else if (kind === 'clumsy') css += `${p(22_300)}{transform:none}${p(23_000)}{transform:translateY(.6px) rotate(3deg)}${p(24_200)}{transform:none}`
   css += '}'
-  if (kind === 'clumsy') css += `@keyframes snackDrop{0%,${p(22_000)},${p(24_200)},100%{transform:none}${p(22_350)},${p(23_250)}{transform:translate(1px,5px) rotate(24deg)}}`
   if (kind === 'dieting') css += `@keyframes snackHesitate{0%,${p(11_000)},${p(25_000)},${p(32_350)},${p(33_850)},100%{transform:none}${p(6000)},${p(9000)},${p(20_000)},${p(23_000)},${p(32_880)},${p(33_500)}{transform:translate(-.5px,-3.2px)}${p(13_000)},${p(17_000)}{transform:translate(1px,1.4px)}}`
   const clock = 'var(--snack-clock)', stepped = clock + ' steps(1,end)'
   css += emoteFrames(name, span, snackEmotes(kind))
   css += `.sn-${kind}{--snack-clock:var(--snack-span,${span}ms) var(--snack-delay) infinite;--snack-time:${name}Time ${stepped};--snack-away:${name}Away ${stepped};--chew-gate:${name}Chewing ${stepped};--chew-rest:${name}Still ${stepped};--snack-head:${name}Head ${clock};--snack-lift:${name}Lift ${clock};--snack-crumb:${name}Crumb ${clock};--snack-body:${name}Body ${clock};--snack-paws:${name}Away ${stepped};${expressionStyle(name, clock)};${emoteStyle(name, clock, snackEmotes(kind))};` +
     `--snack-bites:${name}Bites ${stepped};` +
     (kind === 'calm' ? '--cheek-x:1.08;--cheek-y:1.18;--mouth-y:1.4;' : '') +
-    (kind === 'dieting' ? '--cookie-display:inline;--carrot-display:none;--snack-lift:snackHesitate var(--snack-clock);' : '') +
-    (kind === 'clumsy' ? '--snack-object:snackDrop var(--snack-clock);' : '') + '}'
+    (kind === 'dieting' ? '--cookie-display:inline;--carrot-display:none;--snack-lift:snackHesitate var(--snack-clock);' : '') + '}'
   snackCssCache.set(kind, css)
   return css
 }

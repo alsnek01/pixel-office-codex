@@ -2,6 +2,10 @@
 
 Each version is a git tag (`vX.Y.Z`) and a GitHub release. Pin the one you have reviewed.
 
+## 0.15.2 — 2026-12-14
+
+- 휴식 간식의 당근 떨어뜨렸다 다시 집는 동작 제거 (덜렁거림 성격, 토끼·사용자 캐릭터 공통), 함께 나오던 땀방울도 제거
+
 ## 0.15.1 — 2026-12-14
 
 - 휴게실 방문자는 한 번에 여유 캐릭터 1명만
