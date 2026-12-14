@@ -105,7 +105,7 @@ Deno.test('with custom art, finished bunny helpers leave instead of resting; one
     intent = dropWorkers(intent, step.departed)
     assert.ok(scene.walkers.filter(w => w.visitUntil !== undefined).length <= 1)
     const h = scene.walkers.find(w => w.id === 'h1')
-    if (h && now > 61_000 && (h.appearance === undefined || h.appearance.startsWith('~bunny'))) assert.notEqual(h.act, 'idle')
+    if (h && now > 61_000 && (h.appearance === undefined || h.appearance.startsWith('~bunny'))) assert.ok(h.act !== 'idle')
   }
 })
 
