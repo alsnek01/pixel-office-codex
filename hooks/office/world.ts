@@ -49,6 +49,10 @@ export const VISIT_GROUP_MAX = 1
 /** Capacity casting: the body that walks out while its role re-enters in another look. */
 export const SWAP_PREFIX = 'swap-'
 const CAPACITY_CHECK_MS = 10_000
+/** A main person hands over to another every 15–25 minutes in a quiet chat. */
+const TURN_MIN_MS = 15 * 60_000
+const TURN_MAX_MS = 25 * 60_000
+const turnInterval = (seed: string): number => TURN_MIN_MS + hashOf(seed) % (TURN_MAX_MS - TURN_MIN_MS + 1)
 const CAPACITY_QUIET_MS = 20_000
 /** Spare characters kept free before a bunny is swapped back to a person. */
 const CAPACITY_MARGIN = 30_000
@@ -529,7 +533,7 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
   // Capacity casting: custom art is used while the single-SVG frame has room; when
   // it runs short a person strolls out and its role comes back as a bunny.
   const capacity = fits !== undefined
-  const returning = new Set<string>(), promoted = new Set<string>()
+  const returning = new Set<string>(), promoted = new Set<string>(), handedOver = new Set<string>()
   const departed: string[] = []
   let isChanged = false
   let walkers: OfficeWalker[] = []
@@ -542,7 +546,7 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
     const inUse = new Set(walkers.map(walker => walker.appearance))
     // At most maxCustom custom characters share the room; the rest start as bunnies.
     const full = [...inUse].filter(key => key !== undefined && !key.startsWith(BUNNY_SLOT)).length >= maxCustom
-    const choice = rotation.order.find(key => !inUse.has(key) && (key.startsWith(BUNNY_SLOT) ? !customOnly : !full))
+    const choice = rotation.order.find(key => !inUse.has(key) && !handedOver.has(key) && (key.startsWith(BUNNY_SLOT) ? !customOnly : !full))
     if (choice !== undefined) rotation = { ...rotation, order: [...rotation.order.filter(key => key !== choice), choice] }
     return choice
   }
@@ -575,7 +579,13 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
       isChanged = true
     } else if (walker.visitUntil !== undefined && (isHome || availableCast.size === 0)) {
       // A person who left for room returns as a bunny; a bunny who stepped out returns as a person.
-      if (walker.id.startsWith(SWAP_PREFIX)) (walker.appearance === undefined ? promoted : returning).add(walker.id.slice(SWAP_PREFIX.length))
+      if (walker.id.startsWith(SWAP_PREFIX)) {
+        const role = walker.id.slice(SWAP_PREFIX.length)
+        // A main handing over its turn comes back as another person.
+        const turn = rotation?.turning === role
+        if (turn && rotation !== undefined) { const { turning: _, ...rest } = rotation; rotation = rest; if (walker.appearance !== undefined) handedOver.add(walker.appearance) }
+        ;(walker.appearance === undefined || turn ? promoted : returning).add(role)
+      }
       isChanged = true
     } else if (walker.kind !== 'janitor' && isHome && !recalled) {
       departed.push(walker.id)
@@ -801,13 +811,23 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
         isChanged = true
       }
     } else if (now % CAPACITY_CHECK_MS < 1000 && walkers.every(w => now >= w.arriveAt + CAPACITY_QUIET_MS && !isDecoy(w))) {
-      // 3. Quiet with room to spare: a working bunny steps out so a person can take its place.
-      const bunny = walkers.filter(w => !human(w) && w.kind !== 'janitor' && w.visitUntil === undefined && w.act !== 'leave')
-        .sort((a, b) => Number(b.kind === 'main') - Number(a.kind === 'main'))[0]
-      const next = bunny === undefined ? undefined : rotation.order.find(key => !key.startsWith(BUNNY_SLOT) && !walkers.some(w => w.appearance === key))
-      if (bunny !== undefined && next !== undefined) {
-        const trial = walkers.map(w => w.id === bunny.id ? { ...w, appearance: next, ...walk(pointOf('din'), routeBetween('din', destOf(w)), now, SPEED, w.act) } : w)
-        if (fits!(trial, CAPACITY_MARGIN)) { walkers = walkers.map(w => w.id === bunny.id ? swapOut(w) : w); isChanged = true }
+      const main = walkers.find(w => w.kind === 'main')
+      if (rotation.nextTurnAt === undefined) rotation = { ...rotation, nextTurnAt: now + turnInterval('turn:' + now) }
+      const another = rotation.order.some(key => !key.startsWith(BUNNY_SLOT) && !walkers.some(w => w.appearance === key))
+      if (main !== undefined && human(main) && another && now >= rotation.nextTurnAt!) {
+        // Quiet chat: the main person walks out after a while and another one comes in.
+        walkers = walkers.map(w => w === main ? swapOut(w) : w)
+        rotation = { ...rotation, turning: main.id, nextTurnAt: now + turnInterval('turn:' + now) }
+        isChanged = true
+      } else {
+        // 3. Quiet with room to spare: a working bunny steps out so a person can take its place.
+        const bunny = walkers.filter(w => !human(w) && w.kind !== 'janitor' && w.visitUntil === undefined && w.act !== 'leave')
+          .sort((a, b) => Number(b.kind === 'main') - Number(a.kind === 'main'))[0]
+        const next = bunny === undefined ? undefined : rotation.order.find(key => !key.startsWith(BUNNY_SLOT) && !walkers.some(w => w.appearance === key))
+        if (bunny !== undefined && next !== undefined) {
+          const trial = walkers.map(w => w.id === bunny.id ? { ...w, appearance: next, ...walk(pointOf('din'), routeBetween('din', destOf(w)), now, SPEED, w.act) } : w)
+          if (fits!(trial, CAPACITY_MARGIN)) { walkers = walkers.map(w => w.id === bunny.id ? swapOut(w) : w); isChanged = true }
+        }
       }
     }
   }
@@ -823,6 +843,7 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
       if (fits!(walkers, 0)) break
       const role = w.id.startsWith(SWAP_PREFIX) ? before.get(w.id.slice(SWAP_PREFIX.length)) : undefined
       if (w.kind === 'janitor' && !before.has(w.id)) janitor = scene.janitor
+      if (role !== undefined && rotation?.turning === role.id) { const { turning: _, ...rest } = rotation; rotation = { ...rest, nextTurnAt: now } }
       walkers = role !== undefined ? walkers.map(one => one === w ? role : one)
         : before.has(w.id) ? walkers.map(one => one === w ? before.get(w.id)! : one)
         : walkers.filter(one => one !== w)

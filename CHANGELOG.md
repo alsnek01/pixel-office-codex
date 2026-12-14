@@ -2,6 +2,10 @@
 
 Each version is a git tag (`vX.Y.Z`) and a GitHub release. Pin the one you have reviewed.
 
+## 0.17.0 — 2026-12-14
+
+- 조용한 채팅에서도 메인 사람 캐릭터가 15~25분마다 걸어 나가고 다른 캐릭터가 들어와 교대
+
 ## 0.16.2 — 2026-12-14
 
 - 사람이 걸어 나가는 동안 새로 오는 역할은 토끼로 입장 (사람끼리 자리만 바꾸는 교대 방지)

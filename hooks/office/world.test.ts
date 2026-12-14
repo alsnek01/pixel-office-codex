@@ -129,6 +129,22 @@ Deno.test('main-only casting: main is always custom, helpers bunnies, at most on
   assert.equal(visits, 1)
 })
 
+Deno.test('capacity casting: in a quiet chat the main person hands over to another every 15-25 minutes', () => {
+  let scene = emptyScene()
+  const intent = ensureMain(emptyIntent(), 0)
+  const looks: string[] = []
+  let walkedOut = false
+  for (let now = 0; now < 60 * 60_000; now += 1000) {
+    scene = advance(scene, intent, now, ['one', 'two', 'three'], 0, Infinity, false, () => true).scene
+    const main = scene.walkers.find(w => w.id === 'main')
+    if (scene.walkers.some(w => w.id === SWAP_PREFIX + 'main' && w.appearance !== undefined)) { walkedOut = true; assert.equal(main, undefined) }
+    if (main?.appearance !== undefined && looks.at(-1) !== main.appearance) looks.push(main.appearance)
+  }
+  assert.ok(walkedOut)
+  assert.ok(looks.length >= 3 && looks.length <= 5)
+  for (const [i, look] of looks.entries()) if (i) assert.ok(look !== looks[i - 1])
+})
+
 Deno.test('capacity casting: a person walks out when room runs short and comes back when it is quiet', () => {
   const roster = ['one', 'two', 'three']
   // Fake frame: map 38k, a person 44k walking / 23k still, a bunny 9k; budget 120k.

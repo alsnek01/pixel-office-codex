@@ -72,7 +72,8 @@ export type OfficeScene = {
   janitor?: { startedAt: number; level: number; arriveAt: number }
   cleanedAt?: number
   notes?: number
-  rotation?: { order: string[]; nextVisitAt: number; cadence?: 2 }
+  /** nextTurnAt: when the main person next hands over to another; turning: the role walking out to come back as someone else. */
+  rotation?: { order: string[]; nextVisitAt: number; cadence?: 2; nextTurnAt?: number; turning?: string }
 }
 
 declare module 'claude-code' {
