@@ -2,6 +2,10 @@
 
 Each version is a git tag (`vX.Y.Z`) and a GitHub release. Pin the one you have reviewed.
 
+## 0.17.1 — 2026-12-15
+
+- 간식을 쉬는 내내 연속으로 먹지 않도록 주기를 50~76초에서 2.5~3분으로 늘림 (한 번 먹고 쉬기)
+
 ## 0.17.0 — 2026-12-14
 
 - 조용한 채팅에서도 메인 사람 캐릭터가 15~25분마다 걸어 나가고 다른 캐릭터가 들어와 교대

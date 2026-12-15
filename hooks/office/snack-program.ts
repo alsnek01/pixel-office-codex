@@ -8,19 +8,20 @@ import type { EmoteEvent } from './game-feel'
 export const CHEW_PULSE_MS = 620
 export const HEAD_DIP_MS = 650
 export const CRUMB_MS = 390
-export const SNACK_CYCLE_MIN_MS = 50_000
-export const SNACK_CYCLE_MAX_MS = 76_000
+export const SNACK_CYCLE_MIN_MS = 150_000
+export const SNACK_CYCLE_MAX_MS = 180_000
 export const SNACK_PERSONALITIES = ['lively', 'calm', 'shy', 'clumsy', 'glutton', 'dieting'] as const
 export type SnackPersonality = typeof SNACK_PERSONALITIES[number]
 export const DEFAULT_SNACK_PERSONALITY: SnackPersonality = 'calm'
 type SnackPlan = { span: number; bites: readonly number[]; start: number; finish: number; second?: number }
+// One snack, then a long quiet sit (2.5–3 minutes per cycle): eating is occasional, not continuous.
 export const SNACK_PLANS: Readonly<Record<SnackPersonality, SnackPlan>> = {
-  lively: { span: 64_000, start: 2000, bites: [5000, 10_000], finish: 11_300 },
-  calm: { span: 76_000, start: 2000, bites: [6000, 13_000, 20_000, 27_000, 34_000, 41_000], finish: 42_300 },
-  shy: { span: 72_000, start: 2000, bites: [7000, 14_000, 21_000, 28_000, 35_000, 42_000], finish: 43_300 },
-  clumsy: { span: 72_000, start: 2000, bites: [6000, 17_000, 28_000, 39_000], finish: 40_300 },
-  glutton: { span: 50_000, start: 1500, bites: [5000, 11_000, 17_000, 24_000, 30_000, 36_000], second: 20_000, finish: 37_300 },
-  dieting: { span: 76_000, start: 2500, bites: [33_000], finish: 35_000 },
+  lively: { span: 160_000, start: 2000, bites: [5000, 10_000], finish: 11_300 },
+  calm: { span: 180_000, start: 2000, bites: [6000, 13_000, 20_000, 27_000, 34_000, 41_000], finish: 42_300 },
+  shy: { span: 170_000, start: 2000, bites: [7000, 14_000, 21_000, 28_000, 35_000, 42_000], finish: 43_300 },
+  clumsy: { span: 170_000, start: 2000, bites: [6000, 17_000, 28_000, 39_000], finish: 40_300 },
+  glutton: { span: 150_000, start: 1500, bites: [5000, 11_000, 17_000, 24_000, 30_000, 36_000], second: 20_000, finish: 37_300 },
+  dieting: { span: 180_000, start: 2500, bites: [33_000], finish: 35_000 },
 }
 /** Everything random about one sit, rolled once from the walker and its arrival
  *  time: stable across redraws, new each time the bunny sits down again. */
