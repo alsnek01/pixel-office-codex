@@ -2,6 +2,10 @@
 
 Each version is a git tag (`vX.Y.Z`) and a GitHub release. Pin the one you have reviewed.
 
+## 0.17.2 — 2026-12-15
+
+- 일하는 책상 자리에서 쉴 때 간식을 먹던 버그 수정 (간식은 라운지·소파·서 있는 자리에서만)
+
 ## 0.17.1 — 2026-12-15
 
 - 간식을 쉬는 내내 연속으로 먹지 않도록 주기를 50~76초에서 2.5~3분으로 늘림 (한 번 먹고 쉬기)

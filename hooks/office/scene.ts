@@ -553,16 +553,18 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
     const vector = vectorOf(opts.characters, cast)
     const walk = walking(walker, `k${i}`, now, opts.characters === undefined, opts.snapshot, opts.compactWalk, vectorMode, vector !== undefined, vector === undefined)
     const gesture = resting && vector === undefined && cast !== undefined && opts.characters?.roster.includes(cast)
-    const snacking = resting && !gesture
+    const spot = destOf(walker)
+    // No snacks at a work desk: eating belongs to lounge seats and stands.
+    const atDesk = deskOfSpot(spot) !== undefined
+    const snacking = resting && !gesture && !atDesk
     // Rolled once per sit (walker + arrival): personality, tempo, foods, start delay.
     const program = snackProgram(walker.id, walker.arriveAt, vector !== undefined)
-    const spot = destOf(walker)
     const seatPose = TABLE_SEATS[spot] !== undefined ? 'kS'
       : SOFA_SEATS[spot] !== undefined || deskOfSpot(spot) !== undefined ? 'kF' : 'fS'
     // Custom (PNG) character rest motions are parked until vector part art
     // exists: such characters only breathe and look around. Bunnies keep the
     // carrot snack personalities. Re-enable: CUSTOM_REST_MOTIONS = true.
-    const solo = vector !== undefined && resting ? vectorSnackGesture(program, now, seatPose, vector.poses[POSES.indexOf(seatPose)]!.mouth)
+    const solo = vector !== undefined && resting && !atDesk ? vectorSnackGesture(program, now, seatPose, vector.poses[POSES.indexOf(seatPose)]!.mouth)
       : gesture ? rests.gesture(walker, now, CUSTOM_REST_MOTIONS || opts.customRestMotions === true ? opts.castConfig?.motions.get(cast) ?? DEFAULT_REST : [], seatPose)
       : snacking ? snackGesture(program, now, seatPose) : undefined
     if (snacking) {
