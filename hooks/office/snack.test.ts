@@ -29,12 +29,14 @@ test('long snacks retain real-time quick chewing, bite dips and falling crumbs',
 })
 
 test('every personality keeps at most one food and one emote across its complete cycle', () => {
+  // One expect per personality: the 2.5-3 minute spans make per-step expects slow on CI.
   for (const kind of SNACK_PERSONALITIES) {
     const stages = snackStages(kind).flat(), events = snackEmotes(kind)
+    const overlaps: number[] = []
     for (let t = 0; t <= SNACK_PLANS[kind].span; t += 25) {
-      expect(stages.filter(([a, b]) => t >= a && t < b).length <= 1).toBe(true)
-      expect(events.filter(e => t >= e.at && t < e.at + (e.duration ?? 1300)).length <= 1).toBe(true)
+      if (stages.filter(([a, b]) => t >= a && t < b).length > 1 || events.filter(e => t >= e.at && t < e.at + (e.duration ?? 1300)).length > 1) overlaps.push(t)
     }
+    expect(overlaps).toEqual([])
   }
   expect(snackStages('lively').flat().length).toBe(2)
   expect(snackStages('calm').flat().length).toBe(6)
