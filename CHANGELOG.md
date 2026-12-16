@@ -2,6 +2,11 @@
 
 Each version is a git tag (`vX.Y.Z`) and a GitHub release. Pin the one you have reviewed.
 
+## 0.18.3 — 2026-12-16
+
+- 교대(자동·`/office-swap` 모두)는 메인이 일하는 중이면 미루고, 하던 일을 마치고 쉴 때 시작
+- `/office-swap` 응답에 실행 중인 버전 표시 (재시작 전 예전 버전인지 바로 확인)
+
 ## 0.18.2 — 2026-12-16
 
 - 교대 연출을 천천히: 나가는 캐릭터가 문 밖으로 나가고 문이 닫힌 뒤 3초 쉬고, 다음 캐릭터가 문을 열고 들어옴

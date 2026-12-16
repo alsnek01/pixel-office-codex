@@ -61,6 +61,8 @@ const fieldOf = (input: object, key: string): string | undefined => {
 // Change a tag when that value's fields change: it declines what an earlier
 // version stored, which outlives a reload.
 const intentAtom = atom({ plugin: 'pixel-office-codex', key: 'intent' } as const, emptyIntent(), { shape: 'intent-1' })
+/** Keep in step with .claude-plugin/plugin.json. */
+const OFFICE_VERSION = '0.18.3'
 const sceneAtom = atom({ plugin: 'pixel-office-codex', key: 'scene' } as const, emptyScene(), { shape: 'scene-8' })
 
 // One change at a time: each job reads, changes and writes the state, and the
@@ -389,6 +391,7 @@ export const register: Register = on => {
   }).catch(($, e, next) => next(e))
 
   // /office-swap: the main character walks out and another one comes in, as the timed turn does.
+  // The reply names the running version, so a stale (not yet restarted) install is easy to spot.
   on('command.run', { command: 'office-swap' }, async $ => {
     let text = ''
     await serial($, async () => {
@@ -401,7 +404,7 @@ export const register: Register = on => {
         text = '지금 나와 있지 않은 캐릭터가 없어 교대할 수 없음'
       } else {
         await update($, sceneAtom, () => asked)
-        text = '곧 교대함: 걷는 캐릭터가 없을 때 메인이 나가고 다른 캐릭터가 들어옴'
+        text = `곧 교대함 (v${OFFICE_VERSION}): 메인이 하던 일을 마치고 쉴 때 문으로 나가고, 문이 닫힌 뒤 다른 캐릭터가 들어옴`
       }
     })
     return { text }
