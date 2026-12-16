@@ -856,7 +856,7 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
           .sort((a, b) => Number(b.kind === 'main') - Number(a.kind === 'main'))[0]
         const next = bunny === undefined ? undefined : rotation.order.find(key => !key.startsWith(BUNNY_SLOT) && !walkers.some(w => w.appearance === key))
         if (bunny !== undefined && next !== undefined) {
-          const trial = walkers.map(w => w.id === bunny.id ? recast({ ...w, from: pointOf('din'), departAt: now, ...walk(pointOf('din'), routeBetween('din', destOf(w)), now, SPEED, w.act) }, next) : w)
+          const trial = walkers.map(w => w.id === bunny.id ? recast({ ...w, ...walk(pointOf('din'), routeBetween('din', destOf(w)), now, SPEED, w.act) }, next) : w)
           if (fits!(trial, bunny.kind === 'main' ? CAPACITY_KEEP : CAPACITY_MARGIN)) { walkers = walkers.map(w => w.id === bunny.id ? swapOut(w) : w); isChanged = true }
         }
       }
