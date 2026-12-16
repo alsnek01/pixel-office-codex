@@ -54,6 +54,15 @@ const TURN_MIN_MS = 15 * 60_000
 const TURN_MAX_MS = 25 * 60_000
 const turnInterval = (seed: string): number => TURN_MIN_MS + hashOf(seed) % (TURN_MAX_MS - TURN_MIN_MS + 1)
 const CAPACITY_QUIET_MS = 20_000
+/** A swap asked for by the user waits only until everyone has sat down (no walk-outs in progress). */
+const TURN_NOW_SETTLE_MS = 1_000
+
+/**
+ * The user asks for the main character to change now: the same walk-out as the timed turn,
+ * done at the next moment when nobody is walking. Undefined when there is no rotation (no vector cast).
+ */
+export const requestTurn = (scene: OfficeScene, now: number): OfficeScene | undefined =>
+  scene.rotation === undefined ? undefined : { ...scene, rotation: { ...scene.rotation, turnNow: true, nextTurnAt: now } }
 /** Spare characters kept free before a bunny is swapped back to a person. */
 const CAPACITY_MARGIN = 30_000
 /** A person leaves once fewer than this many characters remain, so its walk out still fits. */
@@ -790,7 +799,7 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
     }
   }
 
-  if (capacity && rotation !== undefined && (isChanged || rotation !== scene.rotation || now % CAPACITY_CHECK_MS < 1000)) {
+  if (capacity && rotation !== undefined && (isChanged || rotation !== scene.rotation || rotation.turnNow === true || now % CAPACITY_CHECK_MS < 1000)) {
     const human = (w: OfficeWalker): boolean => w.appearance !== undefined && !w.appearance.startsWith(BUNNY_SLOT)
     const isDecoy = (w: OfficeWalker): boolean => w.id.startsWith(SWAP_PREFIX)
     const newcomers = new Set(walkers.filter(w => w.bornAt === now && human(w)).map(w => w.id))
@@ -810,8 +819,10 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
         walkers = walkers.filter(w => !(w.bornAt === now && !human(w) && w.visitUntil === undefined && intent.workers[w.id] !== undefined && w.id !== person.id))
         isChanged = true
       }
-    } else if (now % CAPACITY_CHECK_MS < 1000 && walkers.every(w => now >= w.arriveAt + CAPACITY_QUIET_MS && !isDecoy(w))) {
+    } else if ((now % CAPACITY_CHECK_MS < 1000 || rotation.turnNow === true) &&
+      walkers.every(w => now >= w.arriveAt + (rotation!.turnNow === true ? TURN_NOW_SETTLE_MS : CAPACITY_QUIET_MS) && !isDecoy(w))) {
       const main = walkers.find(w => w.kind === 'main')
+      if (rotation.turnNow === true) { const { turnNow: _, ...rest } = rotation; rotation = rest }
       if (rotation.nextTurnAt === undefined) rotation = { ...rotation, nextTurnAt: now + turnInterval('turn:' + now) }
       const another = rotation.order.some(key => !key.startsWith(BUNNY_SLOT) && !walkers.some(w => w.appearance === key))
       if (main !== undefined && human(main) && another && now >= rotation.nextTurnAt!) {

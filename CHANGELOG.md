@@ -2,6 +2,10 @@
 
 Each version is a git tag (`vX.Y.Z`) and a GitHub release. Pin the one you have reviewed.
 
+## 0.18.0 — 2026-12-16
+
+- `/office-swap` 명령 추가: 메인 캐릭터를 원할 때 바로 다른 캐릭터로 교대
+
 ## 0.17.2 — 2026-12-15
 
 - 일하는 책상 자리에서 쉴 때 간식을 먹던 버그 수정 (간식은 라운지·소파·서 있는 자리에서만)

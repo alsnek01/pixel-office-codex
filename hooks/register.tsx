@@ -13,6 +13,7 @@ import { loadCharacterSheet } from './office/characters'
 import type { CharacterSheet } from './office/characters'
 import { OVERRIDE_DIR } from './office/sheet-layout'
 import {
+  BUNNY_SLOT,
   MAIN,
   actForTool,
   advance,
@@ -24,6 +25,7 @@ import {
   ensureMain,
   isMemorySave,
   memorySaved,
+  requestTurn,
   setModel,
   setPercent,
   spawned,
@@ -381,9 +383,29 @@ export const register: Register = on => {
     noteModel($)
     tickTimer = $.clock.every(1000, () => tick($))
     sweep($, true)
+    await $.command.register({ name: 'office-swap', description: '메인 캐릭터를 지금 다른 캐릭터로 교대' })
 
     return next(e)
   }).catch(($, e, next) => next(e))
+
+  // /office-swap: the main character walks out and another one comes in, as the timed turn does.
+  on('command.run', { command: 'office-swap' }, async $ => {
+    let text = ''
+    await serial($, async () => {
+      const [scene, now] = await Promise.all([read($, sceneAtom), $.clock.now()])
+      const asked = requestTurn(scene, now)
+      const free = scene.rotation?.order.some(key => !key.startsWith(BUNNY_SLOT) && !scene.walkers.some(w => w.appearance === key)) === true
+      if (asked === undefined) {
+        text = '교대할 캐릭터 없음: 벡터 캐릭터 폴더가 있을 때만 교대함'
+      } else if (!free) {
+        text = '지금 나와 있지 않은 캐릭터가 없어 교대할 수 없음'
+      } else {
+        await update($, sceneAtom, () => asked)
+        text = '곧 교대함: 걷는 캐릭터가 없을 때 메인이 나가고 다른 캐릭터가 들어옴'
+      }
+    })
+    return { text }
+  })
 
   on('tool.call', async ($, e, next) => {
     const who = e.agentId ?? MAIN

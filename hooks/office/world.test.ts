@@ -30,6 +30,7 @@ import {
   turnEnded,
   turnStarted,
   SWAP_PREFIX,
+  requestTurn,
 } from './world'
 import { STATIONS } from './layout'
 
@@ -143,6 +144,26 @@ Deno.test('capacity casting: in a quiet chat the main person hands over to anoth
   assert.ok(walkedOut)
   assert.ok(looks.length >= 3 && looks.length <= 5)
   for (const [i, look] of looks.entries()) if (i) assert.ok(look !== looks[i - 1])
+})
+
+Deno.test('capacity casting: a requested swap hands the main over within seconds, not minutes', () => {
+  let scene = emptyScene()
+  const intent = ensureMain(emptyIntent(), 0)
+  const step = (now: number): void => { scene = advance(scene, intent, now, ['one', 'two', 'three'], 0, Infinity, false, () => true).scene }
+  for (let now = 0; now < 60_000; now += 1000) step(now)
+  const first = scene.walkers.find(w => w.id === 'main')!.appearance!
+  assert.equal(requestTurn(emptyScene(), 60_000), undefined)
+  scene = requestTurn(scene, 60_000)!
+  let swappedAt: number | undefined, next: string | undefined
+  for (let now = 60_000; now < 180_000; now += 1000) {
+    step(now)
+    if (swappedAt === undefined && scene.walkers.some(w => w.id === SWAP_PREFIX + 'main')) swappedAt = now
+    const look = scene.walkers.find(w => w.id === 'main')?.appearance
+    if (swappedAt !== undefined && look !== undefined && look !== first) { next = look; break }
+  }
+  assert.ok(swappedAt !== undefined && swappedAt - 60_000 <= 2000)
+  assert.ok(next !== undefined)
+  assert.equal(scene.rotation?.turnNow, undefined)
 })
 
 Deno.test('capacity casting: a person walks out when room runs short and comes back when it is quiet', () => {
