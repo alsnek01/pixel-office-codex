@@ -2,6 +2,10 @@
 
 Each version is a git tag (`vX.Y.Z`) and a GitHub release. Pin the one you have reviewed.
 
+## 0.18.5 — 2026-12-16
+
+- `/office-swap` 응답 문구를 실제 동작(교대 최우선)에 맞게 수정
+
 ## 0.18.4 — 2026-12-16
 
 - 행동 우선순위: `/office-swap` 교대가 최우선, 일하던 중이어도 바로 교대하고 그 사이 들어온 작업은 새 메인이 자리에 도착한 뒤 처리 (0.18.3의 '일 끝날 때까지 미룸'을 되돌림)

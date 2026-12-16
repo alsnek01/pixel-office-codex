@@ -66,7 +66,7 @@ const RECENT_FRAMES = 40
 const recentFrames: { at: number; finishedAt: number; shift: number; scene: unknown; sources: string[] }[] = []
 
 /** Keep in step with .claude-plugin/plugin.json. */
-const OFFICE_VERSION = '0.18.4'
+const OFFICE_VERSION = '0.18.5'
 const sceneAtom = atom({ plugin: 'pixel-office-codex', key: 'scene' } as const, emptyScene(), { shape: 'scene-8' })
 
 // One change at a time: each job reads, changes and writes the state, and the
@@ -409,7 +409,7 @@ export const register: Register = on => {
         text = '지금 나와 있지 않은 캐릭터가 없어 교대할 수 없음'
       } else {
         await update($, sceneAtom, () => asked)
-        text = `곧 교대함 (v${OFFICE_VERSION}): 메인이 하던 일을 마치고 쉴 때 문으로 나가고, 문이 닫힌 뒤 다른 캐릭터가 들어옴`
+        text = `곧 교대함 (v${OFFICE_VERSION}): 메인이 문으로 나가고, 문이 닫히고 3초 뒤 다른 캐릭터가 들어옴 (그 사이 작업은 도착 후 처리)`
       }
     })
     return { text }
