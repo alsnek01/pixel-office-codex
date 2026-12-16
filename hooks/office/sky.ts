@@ -1,5 +1,7 @@
 // One continuous panorama. Geometry is shared in defs;
 // the local-clock layers animate opacity/transform only, never repaint colors.
+import { sample } from './timing'
+
 export const SKY_W = 172
 export const SKY_H = 52
 const use = (id: string, extra = ''): string => `<use href="#${id}"${extra}/>`
@@ -72,14 +74,22 @@ export const skyAt = (night: boolean): string => {
 const at = (hour: number): string => `${Number((hour / 24 * 100).toFixed(8))}%`
 const opacityFrames = (name: string, stops: readonly (readonly [number, number])[]): string =>
   `@keyframes ${name}{${stops.map(([h,v])=>`${at(h)}{opacity:${v}}`).join('')}}`
-const moveFrames = (name: string, stops: readonly (readonly [number, number, number])[]): string =>
-  `@keyframes ${name}{${stops.map(([h,x,y])=>`${at(h)}{transform:translate(${x}px,${y}px)}`).join('')}}`
+const translate = (x: number, y: number): string => `transform:translate(${x}px,${y}px)`
+type OpacityRule = readonly [string, string, readonly (readonly [number, number])[]]
+const daylight: readonly OpacityRule[] = [
+  ['night', 'tdN', [[0,1],[5,1],[6.5,0],[17+40/60,0],[18,1],[24,1]]],
+  ['day', 'tdD', [[0,0],[5,0],[6.5,1],[17.75,1],[18,0],[24,0]]],
+  ['dusk', 'tdK', [[0,0],[17.5,0],[17.75,.85],[18,0],[24,0]]],
+  ['dawn', 'tdW', [[0,0],[5,0],[5+40/60,1],[6.5,0],[24,0]]],
+]
 
 /** Absolute local-day phase is reused after every scene redraw. */
-export const skyCss = (seconds: number): string => {
+export const skyCss = (seconds: number, localDay = false): string => {
   seconds = Math.max(0, Math.min(86399, Math.floor(seconds)))
+  const hour = seconds / 3600
   const clock = ` 86400s linear -${seconds}s infinite`
-  const rules = [
+  const rules: readonly OpacityRule[] = [
+    ...(localDay ? daylight : []),
     ['sky-noon', 'skyNoonTime', [[0,0],[9,0],[11,1],[14.5,1],[16,0],[24,0]]],
     ['sky-afternoon', 'skyGoldTime', [[0,0],[14,0],[15.5,1],[18,1],[24,0]]],
     ['blue-hour', 'skyBlueTime', [[0,0],[5,0],[6,.6],[17.5,.8],[18,1],[20.5,.6],[22,0],[24,0]]],
@@ -89,15 +99,25 @@ export const skyCss = (seconds: number): string => {
     ['city-right', 'cityRightTime', [[0,0],[13,0],[15,.35],[17.5,.6],[18,0],[24,0]]],
     ['city-noon-shadow', 'cityNoonShade', [[0,0],[10,0],[11,.3],[14.5,.3],[16,0],[24,0]]],
     ['city-long-shadow', 'cityLongShade', [[0,0],[14,0],[15.5,.2],[17.5,.4],[18,0],[24,0]]],
-    ...[0,1,2].map(i=>[`city-l${i}`, `cityLight${i}`, [[0,.1+i*.07],[4.9+i*.15,.1+i*.07],[5.5+i*.25,0],[17.6+i*.1,0],[18.2+i*.15,.8],[21.8-i*.2,.8],[23,.1+i*.07],[24,.1+i*.07]]]),
-  ] as const
+    ...[0,1,2].map((i): OpacityRule => [`city-l${i}`, `cityLight${i}`, [[0,.1+i*.07],[4.9+i*.15,.1+i*.07],[5.5+i*.25,0],[17.6+i*.1,0],[18.2+i*.15,.8],[21.8-i*.2,.8],[23,.1+i*.07],[24,.1+i*.07]]]),
+  ]
   let css = ''
-  for (const [cls, name, stops] of rules) css += opacityFrames(String(name), stops as readonly (readonly [number,number])[]) + `.${cls}{animation:${name}${clock}}`
-  css += moveFrames('skySunTravel', [[0,-10,52],[6,-6,40],[7.5,20,20],[10,62,8],[12,90,5],[14.5,119,12],[17.5,147,27],[17.75,149,34],[18,151,54],[24,180,54]]) + `.sky-sun{animation:skySunTravel${clock}}`
-  css += moveFrames('skyMoonRise', [[0,126,8],[5,86,12],[6.5,64,22],[18,153,31],[19.5,145,12],[22,137,6],[24,126,8]]) + `.sky-moon{animation:skyMoonRise${clock}}`
-  css += '@keyframes skyDrift{from{transform:translate(-8px,0)}to{transform:translate(18px,0)}}' + `.sky-cloud{opacity:.47;animation:skyDrift 160s linear -${seconds%160}s infinite}`
+  for (const [cls, name, stops] of rules) {
+    css += opacityFrames(name, stops) + `.${cls}{opacity:${sample(stops, hour)[0]};animation:${name}${clock}}`
+  }
+  const travel = (cls: string, name: string, stops: [number, number, number][]): string => {
+    const [x, y] = sample(stops, hour)
+    return `@keyframes ${name}{${stops.map(([h,x,y]) => `${at(h)}{${translate(x,y)}}`).join('')}}` +
+      `.${cls}{${translate(x!,y!)};animation:${name}${clock}}`
+  }
+  css += travel('sky-sun', 'skySunTravel', [[0,-10,52],[6,-6,40],[7.5,20,20],[10,62,8],[12,90,5],[14.5,119,12],[17.5,147,27],[17.75,149,34],[18,151,54],[24,180,54]])
+  css += travel('sky-moon', 'skyMoonRise', [[0,126,8],[5,86,12],[6.5,64,22],[18,153,31],[19.5,145,12],[22,137,6],[24,126,8]])
+  css += '@keyframes skyDrift{from{transform:translate(-8px,0)}to{transform:translate(18px,0)}}' + `.sky-cloud{opacity:.47;${translate(-8+26*(seconds%160)/160,0)};animation:skyDrift 160s linear -${seconds%160}s infinite}`
   css += '@keyframes skyTwinkle{0%,100%{opacity:.35}50%{opacity:.85}}' + ['a','b','c'].map((c,i)=>`.star-${c}{animation:skyTwinkle ${4+i*1.7}s ease-in-out -${(seconds+i*1.4)%(4+i*1.7)}s infinite}`).join('')
-  css += '@keyframes skyBirdPass{0%,76%,100%{opacity:0;transform:translate(-10px,20px)}78%{opacity:.65;transform:translate(-8px,20px)}92%{opacity:.65;transform:translate(174px,10px)}94%{opacity:0;transform:translate(180px,10px)}}' + `.sky-birds{animation:skyBirdPass 59s linear -${seconds%59}s infinite}`
-  css += '@keyframes skyBeacon{0%,78%,100%{opacity:.15}82%,86%{opacity:.65}}' + `.tower-beacon{animation:skyBeacon 7s linear -${seconds%7}s infinite}`
+  const birds = [[0,0,-10,20],[76,0,-10,20],[78,.65,-8,20],[92,.65,174,10],[94,0,180,10],[100,0,-10,20]] as const
+  const [opacity, x, y] = sample(birds, seconds % 59 / 59 * 100)
+  css += `@keyframes skyBirdPass{${birds.map(([p,o,x,y]) => `${p}%{opacity:${o};${translate(x,y)}}`).join('')}}` +
+    `.sky-birds{opacity:${opacity};${translate(x!,y!)};animation:skyBirdPass 59s linear -${seconds%59}s infinite}`
+  css += '@keyframes skyBeacon{0%,78%,100%{opacity:.15}82%,86%{opacity:.65}}' + `.tower-beacon{opacity:.15;animation:skyBeacon 7s linear -${seconds%7}s infinite}`
   return css + '@media(prefers-reduced-motion:reduce){.sky-cloud,.sky-birds,.star-a,.star-b,.star-c,.tower-beacon{animation:none}.sky-birds{opacity:0}}'
 }

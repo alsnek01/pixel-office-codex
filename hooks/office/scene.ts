@@ -32,8 +32,10 @@ import { CLUTTER, DESKS, H, JANITOR_SPEED, SOFA_SEATS, TABLE_SEATS, TITLE_BAR, W
 import type { Clutter, Pt } from './layout'
 import { text, textWidth } from './pixel'
 import { destOf, placeOf } from './world'
-import { motionOf, POSE_MS, poseOffset } from './motion'
+import { motionOf, POSE_MS, poseOffset, positionAt } from './motion'
 import type { MovingWalker } from './motion'
+import { progress } from './timing'
+import type { Easing } from './timing'
 import { foodCss, snackCss, snackDefinitions, snackGesture, snackProgram } from './snack'
 import type { SnackProgram } from './snack'
 import { DEFAULT_REST, restFrame } from './rest-motion'
@@ -89,18 +91,25 @@ const shareFrameMotion = (svg: string): string => {
 // player that skips that millisecond keeps the waiting state, and Claude stayed
 // unseen at a station until the next redraw. A short wait starts part-way
 // through 400 ms, since the app's player takes anything quicker for flashing.
-const switchAt = (name: string, wait: number): string => {
+const switchAt = (name: 'ap' | 'hd', wait: number): string => {
   const run = Math.max(wait, 400)
 
-  return `animation:${name} ${ms(run)} steps(1,end) ${ms(wait - run)} both`
+  // A pending hide already has SVG's default opacity of 1.
+  return `${name === 'ap' ? 'opacity:0;' : ''}animation:${name} ${ms(run)} steps(1,end) ${ms(wait - run)} both`
 }
 
-/** Shows `body` from `at` on; drawn plainly once `at` has passed. */
+const fadeStyle = (name: 'fi' | 'fo', duration: number, delay: number, easing: Easing = 'linear'): string => {
+  const t = progress(-delay / duration, easing)
+  const opacity = Number((name === 'fi' ? t : 1 - t).toFixed(5))
+  return `${opacity === 1 ? '' : `opacity:${opacity};`}animation:${name} ${duration}ms ${easing} ${ms(delay)} both`
+}
+
 /** The door stays open this long after someone has walked out through it. */
 const DOOR_CLOSE_MS = 400
 
+/** Shows `body` from `at` on; drawn plainly once `at` has passed. */
 const showFrom = (at: number, now: number, body: string): string =>
-  at > now ? `<g style="${switchAt('ap', at - now)}">${body}</g>` : body
+  body && at > now ? `<g style="${switchAt('ap', at - now)}">${body}</g>` : body
 
 /** Shows `body` until `at`. */
 const showUntil = (at: number, now: number, body: string): string =>
@@ -202,6 +211,7 @@ const walking = (walker: OfficeWalker, name: string, now: number, shared: boolea
     windows.push({ dir: lastDir, start: one.at, end: next.at })
   }
   const look = walker.kind === 'janitor' ? JANITOR : PERSON
+  const currentDir = windows.find(w => w.end > now)?.dir
   let css = `@keyframes ${name}{${move}100%{transform:translate(0px,0px)}}`
   let body = ''
   const facings = new Map<Dir, string>()
@@ -213,7 +223,7 @@ const walking = (walker: OfficeWalker, name: string, now: number, shared: boolea
       css += `@keyframes ${name}${dir}{${facing[dir]}100%{opacity:0}}`
       const gait = `${shadow(0, 0)}<g class="compact-gait" style="animation-delay:-${now % 440}ms">${use(vectorMotion ? dir === 'u' ? 'bA' : dir === 'd' ? 'fA' : 'sA' : 'fA', -8, -21)}</g>`
       const sprite = departureFeel(compact ? (dir === 'l' ? `<g transform="scale(-1 1)">${gait}</g>` : gait) : snapshot || !shared || walker.kind === 'janitor' ? look[dir] : use(`walk-${dir}`, 0, 0), walker, now, completed, called, showEmotes)
-      const faceMarkup = snapshot ? sprite : `<g opacity="0" style="animation:${name}${dir} ${timing}">${sprite}</g>`
+      const faceMarkup = snapshot ? sprite : `<g opacity="${dir === currentDir ? 1 : 0}" style="animation:${name}${dir} ${timing}">${sprite}</g>`
       facings.set(dir, faceMarkup)
       body += faceMarkup
     }
@@ -224,7 +234,9 @@ const walking = (walker: OfficeWalker, name: string, now: number, shared: boolea
   body = use(`${name}body`, 0, 0)
   // Both sprites follow the same physical feet during the arrival crossfade.
   // Linear motion belongs on the animation; facing changes still use steps.
-  css += `.${name}move{animation:${name} ${ms(span)} linear ${ms(walker.departAt - now)} both}.${name}out{animation:fo ${POSE_MS}ms linear ${ms(walker.arriveAt - now)} both}`
+  const [x, y] = positionAt(track, now)
+  const offset = `translate(${Number((x - dest[0]).toFixed(4))}px,${Number((y - dest[1]).toFixed(4))}px)`
+  css += `.${name}move{transform:${offset};animation:${name} ${ms(span)} linear ${ms(walker.departAt - now)} both}.${name}out{${fadeStyle('fo', POSE_MS, walker.arriveAt - now)}}`
   body = `<g class="${name}out">${body}</g>`
   const previous = (walker as MovingWalker).previousPose
   if (previous !== undefined && now < walker.departAt + POSE_MS) {
@@ -232,13 +244,13 @@ const walking = (walker: OfficeWalker, name: string, now: number, shared: boolea
     const pose = poseOf(old), p = pointOf(previous.spot), off = poseOffset(old)
     if (pose !== undefined) {
       defs += `<g id="${name}prev" transform="translate(${-p[0] - off[0]} ${-p[1] - off[1]})">${pose.body}</g>`
-      css += `.${name}in{animation:fi ${POSE_MS}ms linear ${ms(walker.departAt - now)} both}.${name}old{animation:fo ${POSE_MS}ms linear ${ms(walker.departAt - now)} both}`
+      css += `.${name}in{${fadeStyle('fi', POSE_MS, walker.departAt - now)}}.${name}old{${fadeStyle('fo', POSE_MS, walker.departAt - now)}}`
       body = `<g class="${name}in">${body}</g><g class="${name}old">${use(`${name}prev`, 0, 0)}</g>`
     }
   }
   const born = walker.bornAt !== undefined && now - walker.bornAt < 600 ? walker.bornAt : undefined
   const fade = born === undefined ? '' : ` class="${name}born"`
-  if (born !== undefined) css += `.${name}born{animation:fi 400ms ease-out ${ms(born - now)} both}`
+  if (born !== undefined) css += `.${name}born{${fadeStyle('fi', 400, born - now, 'ease-out')}}`
 
   const trackSvg = `<g id="${name}track"><g transform="translate(${dest[0]} ${dest[1]})"${fade}><g class="${name}move">${body}</g></g></g>`
   defs += trackSvg
@@ -484,7 +496,7 @@ const paper = (scene: OfficeScene, janitor: OfficeWalker | undefined, now: numbe
       const gone = janitor.departAt + passOf(janitor, pile)
 
       if (gone + 600 > now) {
-        out += `<g style="animation:fo 600ms ease-in ${ms(gone - now)} both">${drawn}</g>`
+        out += `<g style="${fadeStyle('fo', 600, gone - now, 'ease-in')}">${drawn}</g>`
       }
     }
   }
@@ -594,17 +606,19 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
         return `<g transform="translate(${x} ${y})">${settleSprite(tag.replace(/ [xy]="[^"]+"/g, ''), walker, now)}</g>`
       })
       const hasWalk = lengthOf(pointsOf(walker.from, walker.route)) > 0
-      if (hasWalk && now < walker.arriveAt + POSE_MS) {
-        body = `<g style="animation:fi ${POSE_MS}ms linear ${ms(walker.arriveAt - now)} both">${body}</g>`
+      const fadePose = (sprite: string): string => {
+        if (hasWalk && now < walker.arriveAt + POSE_MS) {
+          sprite = `<g style="${fadeStyle('fi', POSE_MS, walker.arriveAt - now)}">${sprite}</g>`
+        }
+        if (walker.bornAt !== undefined && now < walker.bornAt + 400) {
+          sprite = `<g style="${fadeStyle('fi', 400, walker.bornAt - now, 'ease-out')}">${sprite}</g>`
+        }
+        return sprite
       }
-      if (walker.bornAt !== undefined && now < walker.bornAt + 400) {
-        body = `<g style="animation:fi 400ms ease-out ${ms(walker.bornAt - now)} both">${body}</g>`
-      }
+      body = fadePose(body)
       layer.push({ y: pose.y, svg: vector === undefined ? `<g${style}>${body}</g>` : occlusion.wrap(`<g${style}>${body}</g>`, pose.y, (SOFA_SEATS[spot] !== undefined ? 'sofa' : TABLE_SEATS[spot]?.table), [pointOf(spot)[0] - 18, pointOf(spot)[0] + 18]) })
       if (pose.snack !== undefined && pose.snack !== '') {
-        let bite = pose.snack
-        if (hasWalk && now < walker.arriveAt + POSE_MS) bite = `<g style="animation:fi ${POSE_MS}ms linear ${ms(walker.arriveAt - now)} both">${bite}</g>`
-        if (walker.bornAt !== undefined && now < walker.bornAt + 400) bite = `<g style="animation:fi 400ms ease-out ${ms(walker.bornAt - now)} both">${bite}</g>`
+        const bite = fadePose(pose.snack)
         layer.push({ y: pose.y, svg: vector === undefined ? `<g${style}>${bite}</g>` : occlusion.wrap(`<g${style}>${bite}</g>`, pose.y, (SOFA_SEATS[spot] !== undefined ? 'sofa' : TABLE_SEATS[spot]?.table), [pointOf(spot)[0] - 18, pointOf(spot)[0] + 18]) })
       }
       front += showFrom(walker.arriveAt, now, pose.front)
@@ -614,7 +628,7 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
     // closes again right after someone walks out, even if no new frame follows.
     const door = pointOf('din')
     if (walker.bornAt !== undefined && now - walker.bornAt < 1600 && walker.from[0] === door[0] && walker.from[1] === door[1]) {
-      back += showUntil(walker.bornAt + 1600, now, doorOpen())
+      back += showUntil(walker.bornAt + 1600, now, showFrom(walker.bornAt, now, doorOpen()))
     }
     if (destOf(walker) === 'din' && walker.arriveAt + DOOR_CLOSE_MS > now) {
       back += showUntil(walker.arriveAt + DOOR_CLOSE_MS, now, showFrom(walker.arriveAt - 1200, now, doorOpen()))
@@ -724,6 +738,7 @@ export const renderOffice = (scene: OfficeScene, now: number, opts: OfficeRender
  * Reserve room for clock strings; remounts of the same scene retain the same plan. */
 const VECTOR_BUDGET = 122_000
 const VECTOR_RESERVE = 2048
+const VECTOR_ATTRIBUTES = 'width="100%" height="100%" data-character-quality="vector" '
 type VectorPlan = { compactWalk: boolean; retained: ReadonlySet<string> }
 const vectorPlans = new WeakMap<OfficeScene, Map<CharacterSheet, Map<string, VectorPlan>>>()
 const renderVectorOffice = (scene: OfficeScene, now: number, opts: OfficeRenderOptions): string => {
@@ -741,7 +756,7 @@ const renderVectorOffice = (scene: OfficeScene, now: number, opts: OfficeRenderO
   })
   const render = (at: number, retained: ReadonlySet<string>, compactWalk: boolean): string => renderOfficeMarkup(scene, at,
     { ...opts, characters: withPlan(retained), snapshot: false, compactWalk }, 0, false)
-      .replace('<svg ', '<svg width="100%" height="100%" data-character-quality="vector" ')
+      .replace('<svg ', '<svg ' + VECTOR_ATTRIBUTES)
   if (plan === undefined) {
     const retained = new Set(scene.walkers.map(w => w.appearance).filter((v): v is string => v !== undefined))
     const anchor = scene.walkers.length ? Math.max(...scene.walkers.map(w => w.departAt)) : 0
@@ -769,7 +784,7 @@ export const vectorSceneFits = (scene: OfficeScene, opts: OfficeRenderOptions, m
   if (!hasVectors(opts.characters)) return true
   const anchor = scene.walkers.length ? Math.max(...scene.walkers.map(w => w.departAt)) : 0
   const times = [...new Set([anchor, ...scene.walkers.flatMap(w => [w.arriveAt, w.arriveAt + 520]).filter(at => at >= anchor)])]
-  return times.every(at => renderOfficeMarkup(scene, at, { ...opts, snapshot: false, compactWalk: false }, 0, false).length + 48 <= VECTOR_BUDGET - VECTOR_RESERVE - margin)
+  return times.every(at => renderOfficeMarkup(scene, at, { ...opts, snapshot: false, compactWalk: false }, 0, false).length + VECTOR_ATTRIBUTES.length <= VECTOR_BUDGET - VECTOR_RESERVE - margin)
 }
 
 /** Prefer one complete CSS timeline. Overflow has two fixed semantic layers. */

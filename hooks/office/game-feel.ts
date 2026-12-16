@@ -1,6 +1,7 @@
 import type { OfficeWalker } from '../../types'
 import { hashOf } from './pixel'
 import { expressionFrames, expressionStyle, EVENT_MOMENTS, percent } from './expressions'
+import { sample } from './timing'
 
 export type EmoteKind = 'heart' | 'note' | 'call' | 'question' | 'sleep' | 'sweat' | 'chat'
 export type EmoteEvent = { kind: EmoteKind; at: number; duration?: number }
@@ -33,30 +34,55 @@ export const emoteFrames = (name: string, span: number, events: readonly EmoteEv
 export const emoteStyle = (name: string, clock: string, events: readonly EmoteEvent[]): string => [...new Set(events.map(e => e.kind))].map(kind => `--emo-${kind}:${name}${kind} ${clock}`).join(';')
 export const emotes = (events: readonly EmoteEvent[], side = false): string => `<g transform="translate(${side ? 17 : 15} -2) scale(.7)">` + [...new Set(events.map(e => e.kind))].map(kind => `<g class="emote" style="animation:var(--emo-${kind},none)"><use href="#emote-${kind}"/></g>`).join('') + '</g>'
 
+const sit = [[0,1,1],[30,1.025,.965],[65,.995,1.012],[100,1,1]] as const
+const stand = [[0,1,1],[30,1.02,.96],[65,.99,1.025],[100,1,1]] as const
+type ScaleStops = readonly (readonly [number, number, number])[]
+const scaleFrames = (name: string, stops: ScaleStops): string =>
+  `@keyframes ${name}{${stops.map(([p,x,y]) => `${p}%{transform:scale(${x},${y})}`).join('')}}`
+const scaleAt = (stops: ScaleStops, fraction: number): string => {
+  if (fraction <= 0 || fraction >= 1) return ''
+  const [x, y] = sample(stops, fraction * 100, 'ease')
+  return `transform:scale(${x},${y});`
+}
+
 export const FEEL_CSS = [
   '.emote{opacity:0;transform-origin:0 0}.social-slot{opacity:0}',
-  '@keyframes sitPlop{0%{transform:scale(1,1)}30%{transform:scale(1.025,.965)}65%{transform:scale(.995,1.012)}100%{transform:none}}',
-  '@keyframes standDip{0%{transform:none}30%{transform:scale(1.02,.96)}65%{transform:scale(.99,1.025)}100%{transform:none}}',
+  scaleFrames('sitPlop', sit), scaleFrames('standDip', stand),
   '@keyframes walkBob{0%,100%{transform:none}50%{transform:translateY(-.18px)}}',
   '@keyframes dustPuff{0%{opacity:0;transform:none}15%{opacity:.35}100%{opacity:0;transform:translate(-1px,.2px) scale(1.4)}}',
   '@keyframes standPose{0%{opacity:1}100%{opacity:0}}@keyframes afterStand{0%{opacity:0}100%{opacity:1}}',
   expressionFrames('standEvent', 1400, [EVENT_MOMENTS.stand]),
   emoteFrames('workCall', 1400, [{ kind: 'call', at: 0, duration: 1300 }]),
-  '@media(prefers-reduced-motion:reduce){.emote,.work-dust{animation:none!important;opacity:0!important}.feel-motion,.social-lean{animation:none!important}.social-slot{animation:none!important;opacity:0!important}.social-solo{animation:none!important;opacity:1!important}.standing-event{--snack-eyes:none!important;--snack-happy:none!important}}',
+  '@media(prefers-reduced-motion:reduce){.emote,.work-dust{animation:none!important;opacity:0!important}.feel-motion,.social-lean{animation:none!important}.feel-motion{transform:none!important}.social-slot{animation:none!important;opacity:0!important}.social-solo{animation:none!important;opacity:1!important}.standing-event{--snack-eyes:none!important;--snack-happy:none!important}}',
 ].join('')
 
 /** Sprite-local settle; never transforms the furniture or physical route. */
 export const settleSprite = (body: string, walker: OfficeWalker, now: number): string => {
   if (now >= walker.arriveAt + 520 || walker.departAt === walker.arriveAt) return body
-  return `<g class="feel-motion" style="transform-origin:8px 21px;animation:sitPlop 520ms ${walker.arriveAt - now}ms both">${body}</g>`
+  return `<g class="feel-motion" style="transform-origin:8px 21px;${scaleAt(sit, (now - walker.arriveAt) / 520)}animation:sitPlop 520ms ${walker.arriveAt - now}ms both">${body}</g>`
 }
+
+const callStyle = (elapsed: number): string => {
+  if (elapsed <= 0 || elapsed >= 1300) return ''
+  const [opacity, scale] = sample([[0,0,.7],[150,1,1.07],[260,1,1],[1040,1,1],[1300,0,.96]], elapsed, 'ease')
+  return `opacity:${opacity};transform:scale(${scale});`
+}
+
+const dustStyle = (elapsed: number): string => {
+  if (elapsed <= 0 || elapsed >= 500) return 'opacity:0;'
+  const [opacity] = sample([[0,0],[75,.35],[500,0]], elapsed, 'ease')
+  const [x,y,scale] = sample([[0,0,0,1],[500,-1,.2,1.4]], elapsed, 'ease')
+  return `opacity:${opacity};transform:translate(${x}px,${y}px) scale(${scale});`
+}
+
 export const departureFeel = (body: string, walker: OfficeWalker, now: number, complete: boolean, called: boolean, showEmotes = true): string => {
   const seed = hashOf(walker.id), delay = walker.departAt - now
-  if (complete) body = `<g style="animation:afterStand 380ms ${delay}ms steps(1,end) both">${body}</g><g style="animation:standPose 380ms ${delay}ms steps(1,end) both"><use href="#fS" x="-8" y="-21"/></g>`
-  const start = `<g class="feel-motion" style="animation:standDip 380ms ${delay}ms both">${body}</g>`
+  if (complete) body = `<g style="opacity:0;animation:afterStand 380ms ${delay}ms steps(1,end) both">${body}</g><g style="animation:standPose 380ms ${delay}ms steps(1,end) both"><use href="#fS" x="-8" y="-21"/></g>`
+  const start = `<g class="feel-motion" style="${scaleAt(stand, -delay / 380)}animation:standDip 380ms ${delay}ms both">${body}</g>`
   const bob = `<g class="feel-motion" style="animation:walkBob 440ms ${-((now + seed) % 440)}ms infinite">${start}</g>`
-  const face = complete ? `--departure-delay:${delay}ms;` + expressionStyle('standEvent', '1400ms var(--departure-delay) both') : ''
-  const bubble = called && showEmotes ? `<g transform="translate(7 -24) scale(.7)"><g class="emote" style="animation:workCallcall 1400ms ${delay}ms both"><use href="#emote-call"/></g></g>` : ''
-  const dust = called ? `<g class="work-dust" style="animation:dustPuff 500ms ${delay + 100}ms both"><use href="#workDust"/></g>` : ''
+  const smile = -delay >= EVENT_MOMENTS.stand[0] && -delay < EVENT_MOMENTS.stand[1] ? '--stand-base:0;--stand-happy:1;' : ''
+  const face = complete ? `${smile}--departure-delay:${delay}ms;` + expressionStyle('standEvent', '1400ms var(--departure-delay) both') : ''
+  const bubble = called && showEmotes ? `<g transform="translate(7 -24) scale(.7)"><g class="emote" style="${callStyle(-delay)}animation:workCallcall 1400ms ${delay}ms both"><use href="#emote-call"/></g></g>` : ''
+  const dust = called ? `<g class="work-dust" style="${dustStyle(-delay - 100)}animation:dustPuff 500ms ${delay + 100}ms both"><use href="#workDust"/></g>` : ''
   return `<g class="standing-event" style="${face}">${bob}${bubble}${dust}</g>`
 }

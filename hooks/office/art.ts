@@ -29,23 +29,15 @@ export const nightCss = (force: boolean, daySeconds?: number): string => {
   const swap = '.day{display:none}.night{display:inline}'
   if (force) return swap + skyCss(23 * 3600)
   if (daySeconds === undefined) return skyCss(12 * 3600) + '@media (prefers-color-scheme: dark){' + swap + skyCss(23 * 3600) + '}'
-  // Local clock: night until 05:00, dawn 05:00-06:30, day, sunset 17:30-18:00, night.
-  // One 24 h animation started at local midnight, so the fade runs smoothly even when
-  // nothing else redraws the backdrop.
-  const at = (h: number, m: number): string => ((h * 60 + m) / 1440 * 100).toFixed(3) + '%'
-  const clock = ' 86400s linear infinite;animation-delay:-' + Math.max(0, Math.min(86399, Math.floor(daySeconds))) + 's'
-  return '@keyframes tdN{0%,' + at(5, 0) + '{opacity:1}' + at(6, 30) + ',' + at(17, 40) + '{opacity:0}' + at(18, 0) + ',100%{opacity:1}}' +
-    '@keyframes tdD{0%,' + at(5, 0) + '{opacity:0}' + at(6, 30) + ',' + at(17, 45) + '{opacity:1}' + at(18, 0) + ',100%{opacity:0}}' +
-    '@keyframes tdK{0%,' + at(17, 30) + '{opacity:0}' + at(17, 45) + '{opacity:.85}' + at(18, 0) + ',100%{opacity:0}}' +
-    '@keyframes tdW{0%,' + at(5, 0) + '{opacity:0}' + at(5, 40) + '{opacity:1}' + at(6, 30) + ',100%{opacity:0}}' +
-    '.night{display:inline;animation:tdN' + clock + '}.day{animation:tdD' + clock + '}' +
-    '.dusk{animation:tdK' + clock + '}.dawn{animation:tdW' + clock + '}' + skyCss(daySeconds)
+  // Both layers must stay mounted for the next sunrise or sunset.
+  return '.night{display:inline}' + skyCss(daySeconds, true)
 }
 
 /** Keyframes every draw shares. Timing is slow on purpose: nothing flashes. */
 export const MOTION = [SNACK_CSS, FEEL_CSS, EXPRESSION_CSS,
+  '.expression-base{opacity:var(--stand-base,1)}.expression-happy,.snack-happy{opacity:var(--stand-happy,0)}',
   '@keyframes wa{0%{opacity:1}50%{opacity:0}}@keyframes wb{0%{opacity:0}50%{opacity:1}}',
-  '.fa{animation:wa .44s steps(1,end) infinite}.fb{animation:wb .44s steps(1,end) infinite}',
+  '.fa{animation:wa .44s steps(1,end) infinite}.fb{opacity:0;animation:wb .44s steps(1,end) infinite}',
   '@keyframes bob{0%{transform:translate(0,0)}50%{transform:translate(0,.45px)}}',
   '.ty{animation:bob .36s ease-in-out infinite}.br{animation:bob 2.6s ease-in-out infinite}',
   '@keyframes paw{50%{transform:translateY(-3px)}}.typing-l{animation:paw .7s ease-in-out infinite}.typing-r{animation:paw .7s ease-in-out -.35s infinite}',
@@ -85,7 +77,8 @@ const clsPath = (cls: string, d: string): string => '<path class="' + cls + '" d
 
 const DESK_CHAIR = '<g stroke="#171e23" stroke-width=".6">' + rect(3, 15.4, 10, 5, '#343c41', 2) + line('M8 20.5v1.6m-4 1 4-1 4 1', '#45494b', .7) + ellipse(4, 23, .8, .65, '#131b22') + ellipse(12, 23, .8, .65, '#131b22') + line('M4.5 16.8h7', '#51585a', .45) + '</g>'
 
-const SPRITES = [BUNNY_SPRITES,
+// Give the generated bunny eyes the same first-paint expression as vector eyes.
+const SPRITES = [BUNNY_SPRITES.replaceAll('style="animation:var(--snack-eyes,none)"', 'class="expression-base"'),
   def('chb', DESK_CHAIR),
   def('bub', path('M2 0h7q2 0 2 2v3q0 2-2 2H5L3 9V7H2Q0 7 0 5V2Q0 0 2 0Z', '#c0bcad', ' stroke="#544c42" stroke-width=".5"')),
   def('book', path('M0 0Q2.5-.8 4 .4Q5.5-.8 8 0v4q-2.6-.5-4 .3Q2.5 3.5 0 4Z', '#aaa38c', ' stroke="#494b48" stroke-width=".5"') + line('M4 .5v3M1 1.2h2m2 0h2M1 2.2h2m2 0h2', '#6d776f', .3)),
