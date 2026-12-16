@@ -744,6 +744,11 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
     const isFinishingErrand =
       now < current.arriveAt && isAtStation && worker !== undefined && Object.keys(worker.running).length === 0
 
+    // A main walking in through the door after a hand-over finishes its entrance first; work
+    // that came in meanwhile is taken up once it has arrived (no turning around mid-walk).
+    const door = pointOf('din')
+    if (capacity && current.kind === 'main' && current.bornAt !== undefined && now < current.arriveAt &&
+      current.from[0] === door[0] && current.from[1] === door[1] && act !== 'leave') continue
     const calledFromRest = (current.act === 'idle' || current.act === 'rest') && act !== 'idle' && act !== 'rest'
     if ((isDwelling || isFinishingErrand) && act !== current.act && !calledFromRest) {
       continue
@@ -821,9 +826,10 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
     }
   }
 
-  // A main at work finishes first: a hand-over (timed or asked for) waits until it is resting again.
+  // Priority: a hand-over the user asked for comes first, even over work (the work waits until the
+  // new main is in); the timed hand-over only happens while the main is resting.
   const mainAtRest = walkers.some(w => w.kind === 'main' && (w.act === 'idle' || w.act === 'rest'))
-  const turnAsked = rotation?.turnNow === true && mainAtRest
+  const turnAsked = rotation?.turnNow === true
   if (capacity && rotation !== undefined && (isChanged || rotation !== scene.rotation || turnAsked || now % CAPACITY_CHECK_MS < 1000)) {
     const human = (w: OfficeWalker): boolean => w.appearance !== undefined && !w.appearance.startsWith(BUNNY_SLOT)
     const isDecoy = (w: OfficeWalker): boolean => w.id.startsWith(SWAP_PREFIX)
@@ -848,20 +854,22 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
         isChanged = true
       }
     } else if ((now % CAPACITY_CHECK_MS < 1000 || turnAsked) &&
-      walkers.every(w => now >= w.arriveAt + (turnAsked ? TURN_NOW_SETTLE_MS : CAPACITY_QUIET_MS) && !isDecoy(w))) {
+      (turnAsked
+        ? walkers.every(w => !isDecoy(w) && (w.kind !== 'main' || now >= w.arriveAt + TURN_NOW_SETTLE_MS))
+        : walkers.every(w => now >= w.arriveAt + CAPACITY_QUIET_MS && !isDecoy(w)))) {
       const main = walkers.find(w => w.kind === 'main')
       if (turnAsked) { const { turnNow: _, ...rest } = rotation; rotation = rest }
       if (rotation.nextTurnAt === undefined) rotation = { ...rotation, nextTurnAt: now + turnInterval('turn:' + now) }
       const another = rotation.order.some(key => !key.startsWith(BUNNY_SLOT) && !walkers.some(w => w.appearance === key))
-      if (main !== undefined && human(main) && mainAtRest && another && now >= rotation.nextTurnAt!) {
+      if (main !== undefined && human(main) && (turnAsked || mainAtRest) && another && now >= rotation.nextTurnAt!) {
         // Quiet chat: the main person walks out after a while and another one comes in.
         walkers = walkers.map(w => w === main ? swapOut(w) : w)
         rotation = { ...rotation, turning: main.id, nextTurnAt: now + turnInterval('turn:' + now) }
         isChanged = true
       } else {
         // 3. Quiet with room to spare: a working bunny steps out so a person can take its place.
-        // A bunny main at work keeps its desk until it rests; a hand-over asked for waits for that too.
-        const bunny = rotation.turnNow === true ? undefined : walkers.filter(w => !human(w) && w.kind !== 'janitor' && w.visitUntil === undefined && w.act !== 'leave' && (w.kind !== 'main' || mainAtRest))
+        // A bunny main at work keeps its desk until it rests, unless the user asked for the hand-over.
+        const bunny = walkers.filter(w => !human(w) && w.kind !== 'janitor' && w.visitUntil === undefined && w.act !== 'leave' && (w.kind !== 'main' || mainAtRest || turnAsked))
           .sort((a, b) => Number(b.kind === 'main') - Number(a.kind === 'main'))[0]
         const next = bunny === undefined ? undefined : rotation.order.find(key => !key.startsWith(BUNNY_SLOT) && !walkers.some(w => w.appearance === key))
         if (bunny !== undefined && next !== undefined) {

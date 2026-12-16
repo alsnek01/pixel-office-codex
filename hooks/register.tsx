@@ -61,8 +61,12 @@ const fieldOf = (input: object, key: string): string | undefined => {
 // Change a tag when that value's fields change: it declines what an earlier
 // version stored, which outlives a reload.
 const intentAtom = atom({ plugin: 'pixel-office-codex', key: 'intent' } as const, emptyIntent(), { shape: 'intent-1' })
+/** The last frames handed to the app, kept in memory only for /office-debug. */
+const RECENT_FRAMES = 40
+const recentFrames: { at: number; finishedAt: number; shift: number; scene: unknown; sources: string[] }[] = []
+
 /** Keep in step with .claude-plugin/plugin.json. */
-const OFFICE_VERSION = '0.18.3'
+const OFFICE_VERSION = '0.18.4'
 const sceneAtom = atom({ plugin: 'pixel-office-codex', key: 'scene' } as const, emptyScene(), { shape: 'scene-8' })
 
 // One change at a time: each job reads, changes and writes the state, and the
@@ -386,6 +390,7 @@ export const register: Register = on => {
     tickTimer = $.clock.every(1000, () => tick($))
     sweep($, true)
     await $.command.register({ name: 'office-swap', description: '메인 캐릭터를 지금 다른 캐릭터로 교대' })
+    await $.command.register({ name: 'office-debug', description: '최근 사무실 프레임을 진단 파일로 저장 (내 PC에만)' })
 
     return next(e)
   }).catch(($, e, next) => next(e))
@@ -408,6 +413,15 @@ export const register: Register = on => {
       }
     })
     return { text }
+  })
+
+  // /office-debug: writes the last frames the app drew (scene + exact SVG) to a local file for diagnosis.
+  on('command.run', { command: 'office-debug' }, async $ => {
+    const directory = await overrideDirectory($)
+    if (directory === undefined) return { text: '홈 폴더를 찾지 못해 저장하지 못함' }
+    const path = directory.replace(/override-characters$/, 'debug-frames.json')
+    await $.fs.write(path, JSON.stringify({ version: OFFICE_VERSION, savedAt: await $.clock.now(), frames: recentFrames }))
+    return { text: `최근 프레임 ${recentFrames.length}장 저장함 (v${OFFICE_VERSION}): ${path}` }
   })
 
   on('tool.call', async ($, e, next) => {
@@ -579,6 +593,10 @@ export const register: Register = on => {
     const finishedAt = characterSheet === undefined ? now : await $.clock.now()
     // The host still has to load the new frame after this returns; start the
     // animations slightly ahead so a re-render never pulls walkers backwards.
-    return officeBackdrop(retimeOfficeLayers(sources, finishedAt - now + (characterSheet === undefined ? 0 : MOUNT_LEAD_MS)), describeOffice(scene))
+    const shift = finishedAt - now + (characterSheet === undefined ? 0 : MOUNT_LEAD_MS)
+    const timed = retimeOfficeLayers(sources, shift)
+    recentFrames.push({ at: now, finishedAt, shift, scene, sources: timed })
+    if (recentFrames.length > RECENT_FRAMES) recentFrames.shift()
+    return officeBackdrop(timed, describeOffice(scene))
   }).catch(($, e, next) => next(e))
 }

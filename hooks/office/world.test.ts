@@ -179,7 +179,7 @@ Deno.test('capacity casting: a requested swap hands the main over within seconds
   assert.equal(scene.rotation?.turnNow, undefined)
 })
 
-Deno.test('capacity casting: a requested swap waits until the working main has finished', () => {
+Deno.test('capacity casting: a requested swap comes first and work waits until the new main is in', () => {
   let scene = emptyScene()
   let intent = ensureMain(emptyIntent(), 0)
   const step = (now: number): void => { scene = advance(scene, intent, now, ['one', 'two', 'three'], 0, Infinity, false, () => true).scene }
@@ -187,14 +187,20 @@ Deno.test('capacity casting: a requested swap waits until the working main has f
   intent = toolStarted(turnStarted(intent, 'main', 60_000), 'main', 'c1', 'type', 60_000)
   for (let now = 60_000; now < 70_000; now += 1000) step(now)
   scene = requestTurn(scene, 70_000)!
-  let outAt: number | undefined
+  let outAt: number | undefined, entered: OfficeWalker | undefined
   for (let now = 70_000; now < 200_000; now += 1000) {
-    if (now === 120_000) intent = turnEnded(toolFinished(intent, 'main', 'c1', now), 'main', now)
     step(now)
     if (outAt === undefined && scene.walkers.some(w => w.id === SWAP_PREFIX + 'main')) outAt = now
+    const main = scene.walkers.find(w => w.id === 'main')
+    if (main !== undefined && entered === undefined && main.bornAt !== undefined && outAt !== undefined) entered = main
+    // The entrance is never turned around midway, even though work is waiting.
+    if (entered !== undefined && main !== undefined && now < entered.arriveAt) assert.equal(main.route.join('>'), entered.route.join('>'))
   }
-  // Not while it typed; only once it was resting again.
-  assert.ok(outAt !== undefined && outAt > 120_000)
+  // The swap starts while the main is still working, not after the work is done.
+  assert.ok(outAt !== undefined && outAt <= 72_000)
+  assert.ok(entered !== undefined)
+  // Once in, the new main goes to its desk for the waiting work.
+  assert.equal(scene.walkers.find(w => w.id === 'main')?.act, 'type')
 })
 
 Deno.test('capacity casting: a person walks out when room runs short and comes back when it is quiet', () => {
