@@ -48,15 +48,6 @@ export const VISIT_STAY_MAX_MS = 600_000
 export const VISIT_GROUP_MAX = 1
 /** Capacity casting: the body that walks out while its role re-enters in another look. */
 export const SWAP_PREFIX = 'swap-'
-/** A walk counts as finished once the arrival settle (520 ms) is over. */
-export const ARRIVAL_SETTLE_MS = 600
-/**
- * Someone finished a walk between two ticks. The app may show the last frame without its
- * animations, and that shows the frame's own moment: redraw once everyone has settled so
- * the last frame is never a walk already over (e.g. a newcomer standing at the door again).
- */
-export const walkEndedBetween = (scene: OfficeScene, since: number, now: number): boolean =>
-  scene.walkers.some(w => w.arriveAt + ARRIVAL_SETTLE_MS > since && w.arriveAt + ARRIVAL_SETTLE_MS <= now)
 /** After a swapped-out person is through the door, it closes and the room rests this long before the next one walks in. */
 export const SWAP_GAP_MS = 3_000
 const CAPACITY_CHECK_MS = 10_000

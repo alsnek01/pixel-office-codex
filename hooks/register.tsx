@@ -26,7 +26,6 @@ import {
   isMemorySave,
   memorySaved,
   requestTurn,
-  walkEndedBetween,
   setModel,
   setPercent,
   spawned,
@@ -64,17 +63,17 @@ const fieldOf = (input: object, key: string): string | undefined => {
 const intentAtom = atom({ plugin: 'pixel-office-codex', key: 'intent' } as const, emptyIntent(), { shape: 'intent-1' })
 /** The last frames handed to the app, kept in memory only for /office-debug. */
 const RECENT_FRAMES = 40
+/** Set by /office-swap: the frames around the swap are saved on their own 30 s later. */
+let swapCaptureAt: number | undefined
 const recentFrames: { at: number; finishedAt: number; shift: number; scene: unknown; sources: string[] }[] = []
 
 /** Keep in step with .claude-plugin/plugin.json. */
-const OFFICE_VERSION = '0.18.7'
+const OFFICE_VERSION = '0.18.8'
 const sceneAtom = atom({ plugin: 'pixel-office-codex', key: 'scene' } as const, emptyScene(), { shape: 'scene-8' })
 
 // One change at a time: each job reads, changes and writes the state, and the
 // next starts only when it is done, so events and the tick never race.
 let queue: Promise<void> = Promise.resolve()
-/** The previous step's clock, to notice walks that ended in between. */
-let lastStepAt: number | undefined
 
 const serial = ($: EngineInterface, job: () => Promise<void>): Promise<void> => {
   const run = queue.then(job).catch((error: unknown) => {
@@ -104,9 +103,7 @@ const step = async ($: EngineInterface): Promise<void> => {
   const moved = advance(scene, intent, now, sheet?.roster, 0, Infinity, false, fits)
   const activeCodex = connectedCodex(intent)
   const sameCodex = JSON.stringify(activeCodex) === JSON.stringify(scene.activeCodex ?? [])
-  let nextScene = moved.scene === scene && sameCodex ? scene : { ...moved.scene, activeCodex }
-  if (nextScene === scene && lastStepAt !== undefined && walkEndedBetween(scene, lastStepAt, now)) nextScene = { ...scene, redrawAt: now }
-  lastStepAt = now
+  const nextScene = moved.scene === scene && sameCodex ? scene : { ...moved.scene, activeCodex }
 
   if (nextScene !== scene) {
     await update($, sceneAtom, () => nextScene)
@@ -414,6 +411,7 @@ export const register: Register = on => {
         text = '지금 나와 있지 않은 캐릭터가 없어 교대할 수 없음'
       } else {
         await update($, sceneAtom, () => asked)
+        swapCaptureAt = now + 30_000
         text = `곧 교대함 (v${OFFICE_VERSION}): 메인이 문으로 나가고, 문이 닫히고 3초 뒤 다른 캐릭터가 들어옴 (그 사이 작업은 도착 후 처리)`
       }
     })
@@ -602,6 +600,11 @@ export const register: Register = on => {
     const timed = retimeOfficeLayers(sources, shift)
     recentFrames.push({ at: now, finishedAt, shift, scene, sources: timed })
     if (recentFrames.length > RECENT_FRAMES) recentFrames.shift()
+    if (swapCaptureAt !== undefined && now >= swapCaptureAt) {
+      swapCaptureAt = undefined
+      const directory = await overrideDirectory($)
+      if (directory !== undefined) await $.fs.write(directory.replace(/override-characters$/, 'debug-frames.json'), JSON.stringify({ version: OFFICE_VERSION, savedAt: now, auto: true, frames: recentFrames }))
+    }
     return officeBackdrop(timed, describeOffice(scene))
   }).catch(($, e, next) => next(e))
 }
