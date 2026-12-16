@@ -26,6 +26,7 @@ import {
   isMemorySave,
   memorySaved,
   requestTurn,
+  walkEndedBetween,
   setModel,
   setPercent,
   spawned,
@@ -66,12 +67,14 @@ const RECENT_FRAMES = 40
 const recentFrames: { at: number; finishedAt: number; shift: number; scene: unknown; sources: string[] }[] = []
 
 /** Keep in step with .claude-plugin/plugin.json. */
-const OFFICE_VERSION = '0.18.6'
+const OFFICE_VERSION = '0.18.7'
 const sceneAtom = atom({ plugin: 'pixel-office-codex', key: 'scene' } as const, emptyScene(), { shape: 'scene-8' })
 
 // One change at a time: each job reads, changes and writes the state, and the
 // next starts only when it is done, so events and the tick never race.
 let queue: Promise<void> = Promise.resolve()
+/** The previous step's clock, to notice walks that ended in between. */
+let lastStepAt: number | undefined
 
 const serial = ($: EngineInterface, job: () => Promise<void>): Promise<void> => {
   const run = queue.then(job).catch((error: unknown) => {
@@ -101,7 +104,9 @@ const step = async ($: EngineInterface): Promise<void> => {
   const moved = advance(scene, intent, now, sheet?.roster, 0, Infinity, false, fits)
   const activeCodex = connectedCodex(intent)
   const sameCodex = JSON.stringify(activeCodex) === JSON.stringify(scene.activeCodex ?? [])
-  const nextScene = moved.scene === scene && sameCodex ? scene : { ...moved.scene, activeCodex }
+  let nextScene = moved.scene === scene && sameCodex ? scene : { ...moved.scene, activeCodex }
+  if (nextScene === scene && lastStepAt !== undefined && walkEndedBetween(scene, lastStepAt, now)) nextScene = { ...scene, redrawAt: now }
+  lastStepAt = now
 
   if (nextScene !== scene) {
     await update($, sceneAtom, () => nextScene)

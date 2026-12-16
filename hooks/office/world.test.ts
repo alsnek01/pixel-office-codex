@@ -29,9 +29,11 @@ import {
   toolStarted,
   turnEnded,
   turnStarted,
+  ARRIVAL_SETTLE_MS,
   SWAP_GAP_MS,
   SWAP_PREFIX,
   requestTurn,
+  walkEndedBetween,
 } from './world'
 import { STATIONS } from './layout'
 
@@ -201,6 +203,18 @@ Deno.test('capacity casting: a requested swap comes first and work waits until t
   assert.ok(entered !== undefined)
   // Once in, the new main goes to its desk for the waiting work.
   assert.equal(scene.walkers.find(w => w.id === 'main')?.act, 'type')
+})
+
+Deno.test('a finished walk asks for one redraw once the walker has settled', () => {
+  let scene = emptyScene()
+  const intent = toolStarted(spawned(ensureMain(emptyIntent(), 0), 'a1', 'a1', 0), 'a1', 'c', 'type', 0)
+  scene = advance(scene, intent, 0).scene
+  const walker = scene.walkers.find(w => w.id === 'a1')!
+  const end = walker.arriveAt + ARRIVAL_SETTLE_MS
+  assert.ok(walker.arriveAt > 0)
+  assert.equal(walkEndedBetween(scene, end - 1000, end - 1), false)
+  assert.equal(walkEndedBetween(scene, end - 1000, end), true)
+  assert.equal(walkEndedBetween(scene, end, end + 1000), false)
 })
 
 Deno.test('capacity casting: a person walks out when room runs short and comes back when it is quiet', () => {
