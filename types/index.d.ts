@@ -74,6 +74,8 @@ export type OfficeScene = {
   notes?: number
   /** nextTurnAt: when the main person next hands over to another; turning: the role walking out to come back as someone else. */
   rotation?: { order: string[]; nextVisitAt: number; cadence?: 2; nextTurnAt?: number; turning?: string; turnNow?: true }
+  /** Bumped every tick while someone walks, so the app always holds a frame drawn within the last second. */
+  redrawAt?: number
 }
 
 declare module 'claude-code' {

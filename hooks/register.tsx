@@ -26,6 +26,7 @@ import {
   isMemorySave,
   memorySaved,
   requestTurn,
+  anyoneWalking,
   setModel,
   setPercent,
   spawned,
@@ -68,7 +69,7 @@ let swapCaptureAt: number | undefined
 const recentFrames: { at: number; finishedAt: number; shift: number; scene: unknown; sources: string[] }[] = []
 
 /** Keep in step with .claude-plugin/plugin.json. */
-const OFFICE_VERSION = '0.18.8'
+const OFFICE_VERSION = '0.18.9'
 const sceneAtom = atom({ plugin: 'pixel-office-codex', key: 'scene' } as const, emptyScene(), { shape: 'scene-8' })
 
 // One change at a time: each job reads, changes and writes the state, and the
@@ -103,7 +104,8 @@ const step = async ($: EngineInterface): Promise<void> => {
   const moved = advance(scene, intent, now, sheet?.roster, 0, Infinity, false, fits)
   const activeCodex = connectedCodex(intent)
   const sameCodex = JSON.stringify(activeCodex) === JSON.stringify(scene.activeCodex ?? [])
-  const nextScene = moved.scene === scene && sameCodex ? scene : { ...moved.scene, activeCodex }
+  let nextScene = moved.scene === scene && sameCodex ? scene : { ...moved.scene, activeCodex }
+  if (nextScene === scene && anyoneWalking(scene, now)) nextScene = { ...scene, redrawAt: now }
 
   if (nextScene !== scene) {
     await update($, sceneAtom, () => nextScene)
