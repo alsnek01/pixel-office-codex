@@ -163,6 +163,14 @@ Deno.test('capacity casting: a requested swap hands the main over within seconds
   }
   assert.ok(swappedAt !== undefined && swappedAt - 60_000 <= 2000)
   assert.ok(next !== undefined)
+  // The newcomer walks straight to its seat: no turn-around a tick after it enters.
+  const entered = scene.walkers.find(w => w.id === 'main')!
+  for (let now = entered.bornAt! + 1000; now <= entered.arriveAt; now += 1000) {
+    step(now)
+    const main = scene.walkers.find(w => w.id === 'main')!
+    assert.equal(main.route.join('>'), entered.route.join('>'))
+    assert.equal(main.departAt, entered.departAt)
+  }
   assert.equal(scene.rotation?.turnNow, undefined)
 })
 

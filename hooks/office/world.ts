@@ -573,6 +573,18 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
     if (now >= one.arriveAt) leaving.previousPose = { spot: destOf(one), act: one.act }
     return leaving
   }
+  // A role born this tick, recast with another look: it heads where that look belongs
+  // (a person main to the lounge, a bunny main to its desk) from where it was born.
+  const recast = (one: OfficeWalker, look: string | undefined): OfficeWalker => {
+    const plain = look === undefined ? without(one, 'appearance') : { ...one, appearance: look }
+    const worker = intent.workers[one.id]
+    if (worker === undefined) return plain
+    const act = actOf(worker, plain)
+    if (act === one.act) return plain
+    const spot = pickSpot({ kind: one.kind, route: [] }, act, walkers.filter(w => w.id !== one.id && w.kind !== 'janitor'))
+    const door = pointOf('din'), fromDoor = one.from[0] === door[0] && one.from[1] === door[1]
+    return settle(plain, spot, walk(one.from, fromDoor ? routeBetween('din', spot.spot) : [spot.spot], one.departAt, SPEED, spot.act))
+  }
   const canReassign = (one: OfficeWalker): boolean => one.appearance !== undefined && (
     one.visitUntil !== undefined || (one.act === 'idle' && intent.workers[one.id]?.doneAt !== undefined)
   )
@@ -686,7 +698,12 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
           departed.push(resting.id)
         }
       }
-      const spot = pickSpot({ kind: worker.kind, route: [] }, act, others)
+      // actOf could not know the look before it was cast: a person main heads straight for the lounge,
+      // not first to its desk and then, a tick later, turning around mid-walk.
+      const look = free ?? resting?.appearance
+      const bornAct = act === 'rest' && look !== undefined ? actOf(worker, { appearance: look } as OfficeWalker) : act
+      if (bornAct !== act) makeRoom(id, bornAct)
+      const spot = pickSpot({ kind: worker.kind, route: [] }, bornAct, others)
       const isMain = worker.kind === 'main'
       const fromDoor = !isMain || returning.has(id) || promoted.has(id)
       const start = fromDoor ? pointOf('din') : pointOf(spot.spot)
@@ -804,8 +821,11 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
     const isDecoy = (w: OfficeWalker): boolean => w.id.startsWith(SWAP_PREFIX)
     const newcomers = new Set(walkers.filter(w => w.bornAt === now && human(w)).map(w => w.id))
     // 1. A person joins only with room to spare for everyone else to walk; otherwise a bunny comes (a guest stays away).
-    if (newcomers.size && !fits!(walkers, CAPACITY_MARGIN)) {
-      walkers = walkers.flatMap(w => !newcomers.has(w.id) ? [w] : w.visitUntil !== undefined ? [] : [without(w, 'appearance')])
+    // The main's long walk from the door to the lounge only needs the walk-out threshold:
+    // once it sits down the room frees up again, so it never forces anyone out.
+    const newcomerMargin = walkers.every(w => !newcomers.has(w.id) || w.kind === 'main') ? CAPACITY_KEEP : CAPACITY_MARGIN
+    if (newcomers.size && !fits!(walkers, newcomerMargin)) {
+      walkers = walkers.flatMap(w => !newcomers.has(w.id) ? [w] : w.visitUntil !== undefined ? [] : [recast(w, undefined)])
       isChanged = true
     }
     // 2. Short of room: the least busy person strolls out (one per tick); a bunny takes the role after it has gone.
@@ -836,8 +856,8 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
           .sort((a, b) => Number(b.kind === 'main') - Number(a.kind === 'main'))[0]
         const next = bunny === undefined ? undefined : rotation.order.find(key => !key.startsWith(BUNNY_SLOT) && !walkers.some(w => w.appearance === key))
         if (bunny !== undefined && next !== undefined) {
-          const trial = walkers.map(w => w.id === bunny.id ? { ...w, appearance: next, ...walk(pointOf('din'), routeBetween('din', destOf(w)), now, SPEED, w.act) } : w)
-          if (fits!(trial, CAPACITY_MARGIN)) { walkers = walkers.map(w => w.id === bunny.id ? swapOut(w) : w); isChanged = true }
+          const trial = walkers.map(w => w.id === bunny.id ? recast({ ...w, from: pointOf('din'), departAt: now, ...walk(pointOf('din'), routeBetween('din', destOf(w)), now, SPEED, w.act) }, next) : w)
+          if (fits!(trial, bunny.kind === 'main' ? CAPACITY_KEEP : CAPACITY_MARGIN)) { walkers = walkers.map(w => w.id === bunny.id ? swapOut(w) : w); isChanged = true }
         }
       }
     }
