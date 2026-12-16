@@ -48,6 +48,8 @@ export const VISIT_STAY_MAX_MS = 600_000
 export const VISIT_GROUP_MAX = 1
 /** Capacity casting: the body that walks out while its role re-enters in another look. */
 export const SWAP_PREFIX = 'swap-'
+/** After a swapped-out person is through the door, it closes and the room rests this long before the next one walks in. */
+export const SWAP_GAP_MS = 3_000
 const CAPACITY_CHECK_MS = 10_000
 /** A main person hands over to another every 15–25 minutes in a quiet chat. */
 const TURN_MIN_MS = 15 * 60_000
@@ -598,6 +600,9 @@ export const advance = (scene: OfficeScene, intent: OfficeIntent, now: number, r
       janitor = undefined
       cleanedAt = now
       isChanged = true
+    } else if (walker.visitUntil !== undefined && walker.id.startsWith(SWAP_PREFIX) && isHome && now < walker.arriveAt + SWAP_GAP_MS) {
+      // Gone through the door: the role waits outside a moment before anyone comes back in.
+      walkers.push(walker)
     } else if (walker.visitUntil !== undefined && (isHome || availableCast.size === 0)) {
       // A person who left for room returns as a bunny; a bunny who stepped out returns as a person.
       if (walker.id.startsWith(SWAP_PREFIX)) {

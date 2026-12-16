@@ -96,6 +96,9 @@ const switchAt = (name: string, wait: number): string => {
 }
 
 /** Shows `body` from `at` on; drawn plainly once `at` has passed. */
+/** The door stays open this long after someone has walked out through it. */
+const DOOR_CLOSE_MS = 400
+
 const showFrom = (at: number, now: number, body: string): string =>
   at > now ? `<g style="${switchAt('ap', at - now)}">${body}</g>` : body
 
@@ -607,11 +610,14 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
       front += showFrom(walker.arriveAt, now, pose.front)
       if (vector === undefined) over += showFrom(walker.arriveAt, now, pose.over)
     }
-    if (walker.kind !== 'main' && walker.bornAt !== undefined && now - walker.bornAt < 1600) {
+    // The door opens for anyone who walks in from it (a main swapped in included) and
+    // closes again right after someone walks out, even if no new frame follows.
+    const door = pointOf('din')
+    if (walker.bornAt !== undefined && now - walker.bornAt < 1600 && walker.from[0] === door[0] && walker.from[1] === door[1]) {
       back += showUntil(walker.bornAt + 1600, now, doorOpen())
     }
-    if (destOf(walker) === 'din' && walker.arriveAt > now) {
-      back += showFrom(walker.arriveAt - 1200, now, doorOpen())
+    if (destOf(walker) === 'din' && walker.arriveAt + DOOR_CLOSE_MS > now) {
+      back += showUntil(walker.arriveAt + DOOR_CLOSE_MS, now, showFrom(walker.arriveAt - 1200, now, doorOpen()))
     }
   })
 
