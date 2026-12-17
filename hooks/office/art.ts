@@ -163,6 +163,10 @@ export type GreenhouseDecor = {
   door: string
   floor: string
   defs: string
+  /** Drawn in the right floor corner instead of the potted plant (absolute room units). */
+  corner?: string
+  /** Under the corner piece and never repainted over walkers (soft shadows). */
+  cornerUnder?: string
 }
 
 export const warmBulbs = line(BULBS, '#fff1bc', 2.6)
@@ -289,7 +293,9 @@ const KITCHEN = rect(321, 37, 54, 31, '#254339') + rect(322, 38, 52, 10, 'url(#s
   rect(296, 16, 22, 52, '#1d2324') + rect(297, 17, 20, 50, '#3b6057') + line('M298 35h18M300 24v8M300 40v11', '#c5ac80', .7) +
   rect(306, 46, 5, 6, '#c4bca1') + line('M307 48h3m-3 1h2', '#51564c', .4) + rect(312, 4, 38, 24, '#302a28') + rect(313, 5, 36, 22, '#876741')
 
-const FLOOR_PLANTS = [[46, 88], [372, 154]] as const
+const FLOOR_PLANTS = [[46, 88]] as const
+/** The right floor corner: a plant by default; a theme may put something else there. */
+const CORNER = { x: 372, y: 154 } as const
 export const room = (decor: GreenhouseDecor): string => {
   let body = rect(0, -TITLE_BAR, W, H + TITLE_BAR, '#181c20') + rect(5, WALL_BOTTOM, W - 10, H - WALL_BOTTOM, 'url(#floor)') +
     rect(5, WALL_BOTTOM, W - 10, H - WALL_BOTTOM, 'url(#clay)') + rect(5, WALL_BOTTOM, W - 10, 4, '#160f19', 0, ' opacity=".3"') +
@@ -300,6 +306,7 @@ export const room = (decor: GreenhouseDecor): string => {
   for (const desk of DESKS) body += deskAt(desk.left, desk.top, desk.decor)
   body += WASTE_BIN
   for (const [x, y] of FLOOR_PLANTS) body += plantAt(x, y)
+  body += (decor.cornerUnder ?? '') + '<g id="vcorner">' + (decor.corner ?? plantAt(CORNER.x, CORNER.y)) + '</g>'
   body += CAFE_SHADOWS
   for (const seat of Object.values(TABLE_SEATS)) body += chairAt(seat)
   return body + TABLE + SOFA + GLOBE_STAND + use('globeFace') + line('M29-12V8M252-12V10M337 68v6', '#302722', .55) +
@@ -318,6 +325,8 @@ export const VECTOR_OCCLUDERS = [
   ...DESKS.map(d => ({ y: d.top + 13, top: d.top - 14, left: d.left - 2, right: d.left + 34, svg: use('voDesk', d.left, d.top) + deskDecor(d.left, d.top, d.decor) })),
   ...DESKS.map(d => ({ y: d.top + 27, top: d.top + 21, left: d.cx - 6, right: d.cx + 6, svg: use('voDeskChair', d.cx - 8, d.top + 6) })),
   ...FLOOR_PLANTS.map(([x, y]) => ({ y, top: y - 44, left: x - 13, right: x + 13, svg: use('voPlant', x, y) })),
+  // Whatever the theme drew in the corner, repainted as drawn (wide enough for a tree).
+  { y: CORNER.y, top: CORNER.y - 56, left: CORNER.x - 20, right: CORNER.x + 13, svg: '<use href="#vcorner"/>' },
   ...Object.values(TABLE_SEATS).map(seat => ({ y: seat.y, top: seat.y - 15, left: seat.x - 8, right: seat.x + 8, svg: '<g clip-path="url(#visibleChairs)">' + atSeat(seat, use('voCafeChair')) + '</g>' })),
   ...KITCHEN_TABLES.map((t, i) => ({ y: t.y + 12, top: t.y - t.ry - 1, left: t.x - t.rx - 1, right: t.x + t.rx + 1, table: i, svg: CAFE_TABLES[i]! })),
   { y: 160, top: 149, left: 251, right: 262, svg: WASTE_BIN },

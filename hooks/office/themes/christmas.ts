@@ -14,7 +14,8 @@ const wreath = '<circle cx="68" cy="33" r="5" fill="none" stroke="#5a7" stroke-w
 // The star and gold lights are painted again above the night tint.
 const gold = '<g id="xg"><path class="xl ln" stroke-width="4" stroke="#ffa" d="M30 131h0M20 141h0M38 149h0M17 158h0M32 156h0"/>' +
   '<path fill="#fd6" d="M29 103l2 5h6l-5 4 2 6-5-4-5 4 2-6-5-4h6z"/></g>'
-const tree = '<ellipse cx="29" cy="173" rx="23" ry="6" class="shw"/><path fill="#633" d="M26 155h6v16h-6z"/>' +
+const treeShadow = '<ellipse cx="29" cy="173" rx="23" ry="6" class="shw"/>'
+const tree = '<path fill="#633" d="M26 155h6v16h-6z"/>' +
   '<path fill="#153f37" d="M29 130l-20 33q8 4 13 1 7 6 14 0 6 3 13-1z"/>' +
   '<path fill="#165747" d="M29 119l-16 31q6 3 10 1 6 5 12 0 5 2 10-1z"/>' +
   '<path fill="#28755a" d="M29 110l-12 26q4 3 7 1 5 4 10 0 3 2 7-1z"/>' +
@@ -50,9 +51,11 @@ export const christmas: OfficeTheme = {
     weather: '<g clip-path="url(#skyClip)"><path class="xf" fill="url(#sf)" d="M5-48H379V64H5z"/></g>',
     roof: '<path fill="#eff" d="M48 17q23-8 54 0 12-4 30 0M177 17q17-6 38 0 29-8 53 0M286 17q28-7 50 0Z"/>',
     strandId: 'xs', bulbs, daytimeLights: true, door: wreath, pot: '<use href="#xb" y="-5"/>',
-    floor: tree + gifts,
+    floor: '',
+    cornerUnder: '<g transform="translate(346.7 36.3) scale(.7)">' + treeShadow + '</g>',
+    corner: '<g transform="translate(346.7 36.3) scale(.7)">' + tree + gifts + '</g>',
   }),
   css,
-  nightLights: greenhouse.nightLights + '<circle cx="29" cy="111" r="21" fill="url(#sunHalo)"/>' +
-    '<ellipse cx="29" cy="150" rx="26" ry="38" fill="url(#gh)"/><use href="#xg"/>',
+  nightLights: greenhouse.nightLights + '<g transform="translate(346.7 36.3) scale(.7)"><circle cx="29" cy="111" r="21" fill="url(#sunHalo)"/>' +
+    '<ellipse cx="29" cy="150" rx="26" ry="38" fill="url(#gh)"/><use href="#xg"/></g>',
 }

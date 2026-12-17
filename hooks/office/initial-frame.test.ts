@@ -152,10 +152,10 @@ test('theme names are unambiguous and seasonal art stays within the background b
     expect(findTheme(theme.id)).toBe(theme)
     expect(theme.description.length > 0).toBe(true)
   }
-  expect(garden.room.length).toBe(11759)
+  expect(garden.room.length).toBe(11779)
   const extra = winter.room.length - garden.room.length + winter.defs.length - garden.defs.length +
     winter.nightLights.length - garden.nightLights.length + winter.css(17999).length
-  expect(extra > 0 && garden.room.length + extra <= 13738).toBe(true)
+  expect(extra > 0 && garden.room.length + extra <= 13900).toBe(true)
 })
 
 test('Christmas snow, bulbs, sky and walk are visible at the current phase without animation', () => {
@@ -187,5 +187,5 @@ test('full-detail planning charges the selected theme and the same reserve', () 
     return room
   }
   const delta = capacity('greenhouse') - capacity('christmas')
-  expect(delta > 0 && delta <= 1979).toBe(true)
+  expect(delta > 0 && delta <= 2150).toBe(true)
 })

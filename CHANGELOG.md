@@ -2,6 +2,10 @@
 
 Each version is a git tag (`vX.Y.Z`) and a GitHub release. Pin the one you have reviewed.
 
+## 0.20.1 — 2026-12-17
+
+- 크리스마스 트리를 오른쪽 화분 자리로 이동 (창을 좁히면 왼쪽이 가려짐). 오른쪽 구석 장식을 테마가 정하는 `corner` 자리로 분리, 지나가는 캐릭터 앞가림도 따라감
+
 ## 0.20.0 — 2026-12-17
 
 - 배경 테마 구조 추가 (`hooks/office/themes/`): 온실(기본), 크리스마스 온실

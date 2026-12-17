@@ -79,7 +79,7 @@ test('front occluders cover desks, chairs, all plants, cafe tables and sofa; own
   expect(between.defs().includes('clip-path="url(#visibleChairs)"')).toBe(true)
   expect(between.defs().includes('href="#gardenTable"')).toBe(false)
   expect(ROOM.match(/href="#officePlant"/g)?.length).toBe(2)
-  expect(VECTOR_OCCLUDERS.filter(o=>o.svg.includes('#voPlant')).map(o=>o.y)).toEqual([88,154])
+  expect(VECTOR_OCCLUDERS.filter(o=>o.svg.includes('#voPlant')).map(o=>o.y)).toEqual([88]);expect(VECTOR_OCCLUDERS.some(o=>o.svg.includes('#vcorner')&&o.y===154)).toBe(true)
   for(const seat of Object.values(TABLE_SEATS)){
     const {x,y}=KITCHEN_TABLES[seat.table]
     const id='cafe-knees-'+seat.x+'-'+seat.y
