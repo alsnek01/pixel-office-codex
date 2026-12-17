@@ -82,7 +82,7 @@ test('social exchanges require two settled neighbours and stop on a work interru
   expect(socialFrame([first, second], 5000).css().includes('social0Together')).toBe(true)
   expect(socialFrame([first, { ...second, act: 'type' }], 5000).css()).toBe('')
   expect(socialFrame([first, { ...second, arriveAt: 6000 }], 5000).css()).toBe('')
-  expect(socialFrame([first, sitter('b', 'td')], 5000).css()).toBe('')
+  expect(socialFrame([first, sitter('b', 'sa')], 5000).css()).toBe('')
 })
 
 test('reduced motion suppresses chewing, props, faces, emotes and transition motion', () => {

@@ -121,21 +121,23 @@ const clutterShape = (x: number, y: number, kind: ClutterKind): string => {
 const CLUTTER_KINDS: readonly ClutterKind[] = ['pages', 'stack', 'tower', 'box', 'boxes', 'ball', 'sheets']
 const CLUTTER_DEFS = CLUTTER_KINDS.map(kind => def('pile-' + kind, clutterShape(0, 0, kind))).join('')
 // Only the opaque symbol is replayed at knees and in front of passing walkers.
+const TABLE_RY = KITCHEN_TABLES[0].ry, LEG = TABLE_RY - 10
+const FLOWER = 'c-12-10 12-10 0 0c14-8 14 8 0 0c12 10-12 10 0 0c-14 8-14-8 0 0z'
 const CAFE_TOP = def('gardenTable',
-  line('M-4 4Q1 11 9 13q3 0 1-2M4 4Q-1 11-9 13q-3 0-1-2', '#a6bbb0', 1) +
-  line('M-6 8q1 3 6 3t6-3M0 9v5', '#e9e7ce', .8) +
-  ellipse(0, 1.6, 15.4, 10.3, '#849e92') + ellipse(0, 0, 15, 10, '#ecead9') +
-  ellipse(0, 0, 13.4, 8.7, '#b3c7b7') + ellipse(0, 0, 12.8, 8.1, '#e3e4d6') +
-  line('M0 0C-12-10 12-10 0 0C14-8 14 8 0 0C12 10-12 10 0 0C-14 8-14-8 0 0Z', '#91a99a', .52) +
-  ellipse(0, 0, 1.5, 1, '#bc965f') + line('M-12 6q12 8 24 0', '#ffffec', .55))
-const CAFE_SHADOWS = KITCHEN_TABLES.map(({ x, y, rx }) => ellipse(x, y + 13, rx, 2.35, '#0e1820', ' opacity=".41"')).join('')
+  line('M-4 ' + (4 + LEG) + 'q5 7 13 9q3 0 1-2M4 ' + (4 + LEG) + 'q-5 7-13 9q-3 0-1-2', '#a6bbb0', 1) +
+  line('M-6 ' + (8 + LEG) + 'q1 3 6 3t6-3M0 ' + (9 + LEG) + 'v5', '#e9e7ce', .8) +
+  ellipse(0, 1.6, 15.4, TABLE_RY + .3, '#849e92') + ellipse(0, 0, 15, TABLE_RY, '#ecead9') +
+  ellipse(0, 0, 13.4, TABLE_RY - 1.3, '#b3c7b7') + ellipse(0, 0, 12.8, TABLE_RY - 1.9, '#e3e4d6') +
+  line('M0-12' + FLOWER + 'M0 12' + FLOWER, '#91a99a', .52) +
+  ellipse(0, -12, 1.5, 1, '#bc965f') + ellipse(0, 12, 1.5, 1, '#bc965f') + line('M-12 ' + (6 + LEG) + 'q12 8 24 0', '#ffffec', .55))
+const CAFE_SHADOWS = KITCHEN_TABLES.map(({ x, y, rx }) => ellipse(x, y + TABLE_RY + 3, rx, 2.35, '#0e1820', ' opacity=".41"')).join('')
 const CAFE_TABLES = KITCHEN_TABLES.map(({ x, y }) => use('gardenTable', x, y))
 // Only knees belong behind the near rim; heads must remain above the top.
 const kneeClip = (seat: TableSeat): string => 'cafe-knees-' + seat.x + '-' + seat.y
 // A chair can be ahead of the walker while its table is behind. Exclude
 // both rims from the chair repaint so the legs never show through the top.
 const CHAIR_CLIP = '<clipPath id="visibleChairs"><path clip-rule="evenodd" d="M300 68h80v90h-80z' +
-  KITCHEN_TABLES.map(({ x, y }) => `M${x - 14.95} ${y - .9}a15 10 0 0 1 29.9 0a15.4 10.3 0 1 1-29.9 0Z`).join('') + '"/></clipPath>'
+  KITCHEN_TABLES.map(({ x, y }) => `M${x - 14.95} ${y - .9}a15 ${TABLE_RY} 0 0 1 29.9 0a15.4 ${TABLE_RY + .3} 0 1 1-29.9 0Z`).join('') + '"/></clipPath>'
 const CAFE_DEFS = CHAIR_CLIP + CAFE_TOP + def('cafe-tables', CAFE_TABLES.join('')) + Object.values(TABLE_SEATS).map(seat =>
   '<clipPath id="' + kneeClip(seat) + '">' + rect(seat.x - 8, seat.y - 4, 16, 8, '#fff') + '</clipPath>'
 ).join('')
@@ -306,10 +308,10 @@ export const room = (decor: GreenhouseDecor): string => {
   for (const desk of DESKS) body += deskAt(desk.left, desk.top, desk.decor)
   body += WASTE_BIN
   for (const [x, y] of FLOOR_PLANTS) body += plantAt(x, y)
-  body += (decor.cornerUnder ?? '') + '<g id="vcorner">' + (decor.corner ?? plantAt(CORNER.x, CORNER.y)) + '</g>'
-  body += CAFE_SHADOWS
+  body += (decor.cornerUnder ?? '') + CAFE_SHADOWS
   for (const seat of Object.values(TABLE_SEATS)) body += chairAt(seat)
-  return body + TABLE + SOFA + GLOBE_STAND + use('globeFace') + line('M29-12V8M252-12V10M337 68v6', '#302722', .55) +
+  // The corner piece stands nearer than the table and its right chairs.
+  return body + TABLE + '<g id="vcorner">' + (decor.corner ?? plantAt(CORNER.x, CORNER.y)) + '</g>' + SOFA + GLOBE_STAND + use('globeFace') + line('M29-12V8M252-12V10M337 68v6', '#302722', .55) +
     use('pendant', 29, 12) + use('pendant', 252, 14) + use('pendant', 337, 78) + decor.floor
 }
 
@@ -328,7 +330,7 @@ export const VECTOR_OCCLUDERS = [
   // Whatever the theme drew in the corner, repainted as drawn (wide enough for a tree).
   { y: CORNER.y, top: CORNER.y - 56, left: CORNER.x - 20, right: CORNER.x + 13, svg: '<use href="#vcorner"/>' },
   ...Object.values(TABLE_SEATS).map(seat => ({ y: seat.y, top: seat.y - 15, left: seat.x - 8, right: seat.x + 8, svg: '<g clip-path="url(#visibleChairs)">' + atSeat(seat, use('voCafeChair')) + '</g>' })),
-  ...KITCHEN_TABLES.map((t, i) => ({ y: t.y + 12, top: t.y - t.ry - 1, left: t.x - t.rx - 1, right: t.x + t.rx + 1, table: i, svg: CAFE_TABLES[i]! })),
+  ...KITCHEN_TABLES.map((t, i) => ({ y: t.y + t.ry + 2, top: t.y - t.ry - 1, left: t.x - t.rx - 1, right: t.x + t.rx + 1, table: i, svg: CAFE_TABLES[i]! })),
   { y: 160, top: 149, left: 251, right: 262, svg: WASTE_BIN },
   { y: GLOBE.y + 25, top: GLOBE.y - 3, left: GLOBE.x - 3, right: GLOBE.x + 15, svg: GLOBE_STAND + use('globeFace') },
   // Feet remain behind the backrest until they reach the seat seam.

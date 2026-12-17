@@ -152,7 +152,7 @@ test('theme names are unambiguous and seasonal art stays within the background b
     expect(findTheme(theme.id)).toBe(theme)
     expect(theme.description.length > 0).toBe(true)
   }
-  expect(garden.room.length).toBe(11779)
+  expect(garden.room.length).toBe(11703)
   const extra = winter.room.length - garden.room.length + winter.defs.length - garden.defs.length +
     winter.nightLights.length - garden.nightLights.length + winter.css(17999).length
   expect(extra > 0 && garden.room.length + extra <= 13900).toBe(true)

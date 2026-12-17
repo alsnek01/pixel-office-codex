@@ -60,22 +60,22 @@ export const V: Readonly<Record<string, Pt>> = {
   d7: [232, BOT],
   b270: [270, BOT],
   kw: [300, 90],
-  // Two cafe tables: seats are leaves off the outer aisles, never shortcuts
+  // One long cafe table: seats are leaves off the outer aisles, never shortcuts
   // across a tabletop or another chair. Their vertices are the seated feet.
-  k1: [300, 97],
+  k1: [300, 96],
   k2: [300, 112],
   km: [300, 120],
-  k3: [300, 135],
-  ta: [321, 97],
+  k3: [300, 128],
+  ta: [321, 96],
   tb: [321, 112],
-  tc: [353, 105],
+  tc: [353, 96],
   ke: [365, 82],
-  kr1: [365, 105],
-  kr2: [365, 131],
-  kr3: [365, 146],
-  td: [321, 135],
-  te: [353, 131],
-  tf: [353, 146],
+  kr1: [365, 96],
+  kr2: [365, 112],
+  kr3: [365, 128],
+  td: [321, 128],
+  te: [353, 112],
+  tf: [353, 128],
   kb: [300, 196],
   sa: [323, 196],
   sb: [339, 196],
@@ -266,12 +266,11 @@ export const STATIONS = {
 /** Round cafe tops in perspective: center and radii; the floor is 10px below. */
 // Leave about 13px between the counter, table silhouettes and sofa back.
 export const KITCHEN_TABLES = [
-  { x: 337, y: 93, rx: 15, ry: 10 },
-  { x: 337, y: 131, rx: 15, ry: 10 },
+  { x: 337, y: 112, rx: 15, ry: 25 },
 ] as const
 
-export type TableSeat = { side: 'left' | 'right'; x: number; y: number; table: 0 | 1 }
-const tableSeat = (spot: string, side: TableSeat['side'], table: 0 | 1): TableSeat => {
+export type TableSeat = { side: 'left' | 'right'; x: number; y: number; table: 0 }
+const tableSeat = (spot: string, side: TableSeat['side'], table: 0): TableSeat => {
   const [x, y] = pointOf(spot)
   return { side, x, y, table }
 }
@@ -281,9 +280,9 @@ export const TABLE_SEATS: Readonly<Record<string, TableSeat>> = {
   ta: tableSeat('ta', 'left', 0),
   tb: tableSeat('tb', 'left', 0),
   tc: tableSeat('tc', 'right', 0),
-  td: tableSeat('td', 'left', 1),
-  te: tableSeat('te', 'right', 1),
-  tf: tableSeat('tf', 'right', 1),
+  td: tableSeat('td', 'left', 0),
+  te: tableSeat('te', 'right', 0),
+  tf: tableSeat('tf', 'right', 0),
 }
 export const SOFA_SEATS: Readonly<Record<string, number>> = { sa: 323, sb: 339 }
 // Claude takes the right sofa seat first: the left one is at the message box's edge.
