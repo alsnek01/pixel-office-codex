@@ -37,7 +37,7 @@ export const socialFrame = (walkers: readonly OfficeWalker[], now: number, showE
       css += emoteFrames(eventName, span, events) + expressionFrames(eventName, span, happy)
       const partner = i === 0 ? second : first
       const lean = pointOf(destOf(partner))[0] >= pointOf(destOf(walker))[0] ? 2 : -2
-      const side = TABLE_SEATS[destOf(walker)] !== undefined
+      const side = TABLE_SEATS[destOf(walker)] !== undefined && TABLE_SEATS[destOf(walker)]!.side !== 'back'
       // Table sprites already mirror toward the centre; sofa sprites share world axes.
       const angle = side ? TABLE_SEATS[destOf(walker)]?.side === 'right' ? -lean : lean : lean
       const solo = (body: string): string => `<g class="social-solo" style="${delay}animation:${name}Solo ${clock} steps(1,end)">${body}</g>`

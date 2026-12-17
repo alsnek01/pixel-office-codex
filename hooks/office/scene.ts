@@ -573,7 +573,7 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
     const snacking = resting && !gesture && !atDesk
     // Rolled once per sit (walker + arrival): personality, tempo, foods, start delay.
     const program = snackProgram(walker.id, walker.arriveAt, vector !== undefined)
-    const seatPose = TABLE_SEATS[spot] !== undefined ? 'kS'
+    const seatPose = TABLE_SEATS[spot] !== undefined ? TABLE_SEATS[spot]!.side === 'back' ? 'kF' : 'kS'
       : SOFA_SEATS[spot] !== undefined || deskOfSpot(spot) !== undefined ? 'kF' : 'fS'
     // Custom (PNG) character rest motions are parked until vector part art
     // exists: such characters only breathe and look around. Bunnies keep the

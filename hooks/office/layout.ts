@@ -60,22 +60,23 @@ export const V: Readonly<Record<string, Pt>> = {
   d7: [232, BOT],
   b270: [270, BOT],
   kw: [300, 90],
-  // One long cafe table: seats are leaves off the outer aisles, never shortcuts
-  // across a tabletop or another chair. Their vertices are the seated feet.
-  k1: [300, 96],
-  k2: [300, 112],
+  // Two small round tables, each with a left, a right and a back (front-facing)
+  // seat. Seats are leaves off the outer aisles; their vertices are the feet.
+  k1: [300, 110],
+  k2: [300, 118],
   km: [300, 120],
-  k3: [300, 128],
-  ta: [321, 96],
-  tb: [321, 112],
-  tc: [353, 96],
+  k4: [300, 142],
+  k3: [300, 150],
+  ta: [316, 118],
+  tb: [330, 110],
+  tc: [344, 118],
   ke: [365, 82],
-  kr1: [365, 96],
-  kr2: [365, 112],
-  kr3: [365, 128],
-  td: [321, 128],
-  te: [353, 112],
-  tf: [353, 128],
+  kr1: [365, 118],
+  kr2: [365, 134],
+  kr3: [365, 150],
+  td: [316, 150],
+  te: [330, 142],
+  tf: [344, 150],
   kb: [300, 196],
   sa: [323, 196],
   sb: [339, 196],
@@ -94,13 +95,13 @@ const RUNS: readonly (readonly string[])[] = [
   ['t160', 'm160', 'b160'],
   ['t208', 'm208', 'b208'],
   ['t270', 'm270', 'b270'],
-  ['t300', 'kw', 'k1', 'k2', 'km', 'k3', 'kb'],
-  ['k1', 'ta'],
-  ['k2', 'tb'],
+  ['t300', 'kw', 'k1', 'k2', 'km', 'k4', 'k3', 'kb'],
+  ['k1', 'tb'],
+  ['k2', 'ta'],
+  ['k4', 'te'],
   ['k3', 'td'],
   ['ke', 'kr1', 'kr2', 'kr3'],
   ['kr1', 'tc'],
-  ['kr2', 'te'],
   ['kr3', 'tf'],
   ['kb', 'sa', 'sb', 'glA', 'glB'],
   ['m270', 'km'],
@@ -263,14 +264,15 @@ export const STATIONS = {
   fridge: ['frA', 'frB'],
 } as const
 
-/** Round cafe tops in perspective: center and radii; the floor is 10px below. */
-// Leave about 13px between the counter, table silhouettes and sofa back.
+/** Small round bistro tables: x and the floor line y, top radii; the top sits 10px up. */
 export const KITCHEN_TABLES = [
-  { x: 337, y: 112, rx: 12, ry: 21 },
+  { x: 330, y: 118, rx: 10, ry: 4.5 },
+  { x: 330, y: 150, rx: 10, ry: 4.5 },
 ] as const
 
-export type TableSeat = { side: 'left' | 'right'; x: number; y: number; table: 0 }
-const tableSeat = (spot: string, side: TableSeat['side'], table: 0): TableSeat => {
+/** Left and right sitters face the table sideways; a back sitter faces the room behind it. */
+export type TableSeat = { side: 'left' | 'right' | 'back'; x: number; y: number; table: 0 | 1 }
+const tableSeat = (spot: string, side: TableSeat['side'], table: 0 | 1): TableSeat => {
   const [x, y] = pointOf(spot)
   return { side, x, y, table }
 }
@@ -278,11 +280,11 @@ const tableSeat = (spot: string, side: TableSeat['side'], table: 0): TableSeat =
 /** Kitchen seats: the table's six (a side and the floor line of the row), the sofa's two, the coffee machine. */
 export const TABLE_SEATS: Readonly<Record<string, TableSeat>> = {
   ta: tableSeat('ta', 'left', 0),
-  tb: tableSeat('tb', 'left', 0),
+  tb: tableSeat('tb', 'back', 0),
   tc: tableSeat('tc', 'right', 0),
-  td: tableSeat('td', 'left', 0),
-  te: tableSeat('te', 'right', 0),
-  tf: tableSeat('tf', 'right', 0),
+  td: tableSeat('td', 'left', 1),
+  te: tableSeat('te', 'back', 1),
+  tf: tableSeat('tf', 'right', 1),
 }
 export const SOFA_SEATS: Readonly<Record<string, number>> = { sa: 323, sb: 339 }
 // Claude takes the right sofa seat first: the left one is at the message box's edge.

@@ -67,18 +67,18 @@ for (const [spot,act] of [['ta','idle'],['sa','rest'],['d0','think'],['d0','ask'
 })
 
 test('front occluders cover desks, chairs, all plants, cafe tables and sofa; own cafe seat keeps knee overlay',()=>{
-  for(const depth of [109,159,123,173,88,154,96,112,128,135,171,188,160,190]) expect(VECTOR_OCCLUDERS.some(o=>o.y===depth)).toBe(true)
+  for(const depth of [109,159,123,173,88,154,110,118,142,150,171,188,160,190]) expect(VECTOR_OCCLUDERS.some(o=>o.y===depth)).toBe(true)
   for (const {x,y} of KITCHEN_TABLES) {
-    const shadow = ROOM.indexOf('<ellipse cx="'+x+'" cy="'+(y+KITCHEN_TABLES[0].ry+3)+'"')
+    const shadow = ROOM.indexOf('<ellipse cx="'+x+'" cy="'+(y-.4)+'"')
     expect(shadow >= 0 && shadow < ROOM.indexOf('href="#cafeChair"')).toBe(true)
   }
-  expect(ROOM.lastIndexOf('href="#cafeChair"') < ROOM.indexOf('href="#cafe-tables"')).toBe(true)
+  expect(Math.max(ROOM.lastIndexOf('href="#cafeChair"'), ROOM.lastIndexOf('href="#cafeChairFront"')) < ROOM.indexOf('href="#cafe-tables"')).toBe(true)
   expect(VECTOR_OCCLUDER_DEFS.voCafeChair!.includes('href="#cafeChair"')).toBe(true)
   const between = vectorOcclusion()
-  between.wrap('<g/>', 120, undefined, [348, 357])
+  between.wrap('<g/>', 105, undefined, [325, 335])
   expect(between.defs().includes('clip-path="url(#visibleChairs)"')).toBe(true)
   const ahead = vectorOcclusion()
-  ahead.wrap('<g/>', 140, undefined, [348, 357])
+  ahead.wrap('<g/>', 152, undefined, [325, 335])
   expect(ahead.defs().includes('visibleChairs') || ahead.defs().includes('href="#gardenTable"')).toBe(false)
   expect(ROOM.match(/href="#officePlant"/g)?.length).toBe(2)
   expect(VECTOR_OCCLUDERS.filter(o=>o.svg.includes('#voPlant')).map(o=>o.y)).toEqual([88]);expect(VECTOR_OCCLUDERS.some(o=>o.svg.includes('#vcorner')&&o.y===154)).toBe(true)
@@ -87,12 +87,12 @@ test('front occluders cover desks, chairs, all plants, cafe tables and sofa; own
     const id='cafe-knees-'+seat.x+'-'+seat.y
     const body=atTable(seat).body
     expect(body.includes('clip-path="url(#'+id+')"')).toBe(true)
-    expect(/^<g clip-path="url\(#cafe-knees-[^"]+\)">.*href="#kS".*<\/g>$/.test(body)&&!body.includes('#cafe-tables')).toBe(true)
-    expect(DEFS.includes('id="'+id+'"><path clip-rule="evenodd"')&&DEFS.includes(' '+(seat.y-4)+'h')).toBe(true)
+    expect(/^<g clip-path="url\(#cafe-knees-[^"]+\)">.*href="#k[SF]".*<\/g>$/.test(body)&&!body.includes('#cafe-tables')).toBe(true)
+    expect(DEFS.includes('id="'+id+'"><path clip-rule="evenodd"')).toBe(true)
     const view=[x-10,x+10] as const
     const free=vectorOcclusion(), seated=vectorOcclusion()
-    free.wrap('<g/>',y,undefined,view)
-    seated.wrap('<g/>',y,seat.table,view)
+    free.wrap('<g/>',y-5,undefined,view)
+    seated.wrap('<g/>',y-5,seat.table,view)
     const copy='<use href="#gardenTable" x="'+x+'" y="'+y+'"/>'
     expect(DEFS.includes(copy)).toBe(true)
     expect(free.defs().includes(copy)).toBe(true)
