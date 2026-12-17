@@ -319,8 +319,8 @@ export const room = (decor: GreenhouseDecor): string => {
   body += (decor.cornerUnder ?? '') + CAFE_SHADOWS
   for (const seat of Object.values(TABLE_SEATS)) body += chairAt(seat)
   // The corner piece stands nearer than the table and its right chairs.
-  return body + TABLE + '<g id="vcorner">' + (decor.corner ?? plantAt(CORNER.x, CORNER.y)) + '</g>' + SOFA + GLOBE_STAND + use('globeFace') + line('M29-12V8M252-12V10M330 68v6', '#302722', .55) +
-    use('pendant', 29, 12) + use('pendant', 252, 14) + use('pendant', 330, 78) + decor.floor
+  return body + TABLE + '<g id="vcorner">' + (decor.corner ?? plantAt(CORNER.x, CORNER.y)) + '</g>' + SOFA + GLOBE_STAND + use('globeFace') + line('M29-12V8M252-12V10M330-12V70', '#302722', .55) +
+    use('pendant', 29, 12) + use('pendant', 252, 14) + use('pendant', 330, 74) + decor.floor
 }
 
 // Translucent shadows are already in the room; copies keep only opaque paint so a redraw matches the room.
@@ -359,9 +359,9 @@ export const atTable = (seat: TableSeat, snack = false, rest?: RestGesture): { b
   }
 }
 export const GLOWING = rect(61, 9, 14, 5, '#527e69', .5) + line('M64 11.5h7m-2-1 2 1-2 1', '#c0cbb1', .5) +
-  '<g class="night">' + line('M7 1.7h370', '#ba9667', .45, ' opacity=".65"') + ellipse(330, 78.2, 5.5, .6, '#d8b981') + ellipse(29, 12.2, 5.5, .6, '#c6a773') + ellipse(252, 14.2, 5.5, .6, '#c6a773') + '</g>' +
+  '<g class="night">' + line('M7 1.7h370', '#ba9667', .45, ' opacity=".65"') + ellipse(330, 74.2, 5.5, .6, '#d8b981') + ellipse(29, 12.2, 5.5, .6, '#c6a773') + ellipse(252, 14.2, 5.5, .6, '#c6a773') + '</g>' +
   DESKS.filter(d => d.decor === 'lamp').map(d => ellipse(d.left + 7, d.top + 3, 2, .4, '#cfad77')).join('')
-export const NIGHT_LIGHTS = pendantGlow(29, 12) + pendantGlow(252, 14) + pendantGlow(330, 78) +
+export const NIGHT_LIGHTS = pendantGlow(29, 12) + pendantGlow(252, 14) + pendantGlow(330, 74) +
   ellipse(278, 44, 14, 20, 'url(#gg)') + DESKS.filter(d => d.decor === 'lamp').map(d => ellipse(d.left + 6, d.top + 5, 11, 8, 'url(#gh)')).join('')
 
 // ---------------------------------------------------------------- moving props

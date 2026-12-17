@@ -62,21 +62,21 @@ export const V: Readonly<Record<string, Pt>> = {
   kw: [300, 90],
   // Two small round tables, each with a left, a right and a back (front-facing)
   // seat. Seats are leaves off the outer aisles; their vertices are the feet.
-  k1: [300, 110],
-  k2: [300, 118],
+  k1: [300, 105],
+  k2: [300, 113],
   km: [300, 120],
-  k4: [300, 142],
-  k3: [300, 150],
-  ta: [316, 118],
-  tb: [330, 110],
-  tc: [344, 118],
+  k4: [300, 135],
+  k3: [300, 143],
+  ta: [316, 113],
+  tb: [330, 105],
+  tc: [344, 113],
   ke: [365, 82],
-  kr1: [365, 118],
-  kr2: [365, 134],
-  kr3: [365, 150],
-  td: [316, 150],
-  te: [330, 142],
-  tf: [344, 150],
+  kr1: [365, 113],
+  kr2: [365, 128],
+  kr3: [365, 143],
+  td: [316, 143],
+  te: [330, 135],
+  tf: [344, 143],
   kb: [300, 196],
   sa: [323, 196],
   sb: [339, 196],
@@ -266,8 +266,8 @@ export const STATIONS = {
 
 /** Small round bistro tables: x and the floor line y, top radii; the top sits 10px up. */
 export const KITCHEN_TABLES = [
-  { x: 330, y: 118, rx: 10, ry: 4.5 },
-  { x: 330, y: 150, rx: 10, ry: 4.5 },
+  { x: 330, y: 113, rx: 10, ry: 4.5 },
+  { x: 330, y: 143, rx: 10, ry: 4.5 },
 ] as const
 
 /** Left and right sitters face the table sideways; a back sitter faces the room behind it. */

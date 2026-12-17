@@ -67,7 +67,7 @@ for (const [spot,act] of [['ta','idle'],['sa','rest'],['d0','think'],['d0','ask'
 })
 
 test('front occluders cover desks, chairs, all plants, cafe tables and sofa; own cafe seat keeps knee overlay',()=>{
-  for(const depth of [109,159,123,173,88,154,110,118,142,150,171,188,160,190]) expect(VECTOR_OCCLUDERS.some(o=>o.y===depth)).toBe(true)
+  for(const depth of [109,159,123,173,88,154,105,113,135,143,171,188,160,190]) expect(VECTOR_OCCLUDERS.some(o=>o.y===depth)).toBe(true)
   for (const {x,y} of KITCHEN_TABLES) {
     const shadow = ROOM.indexOf('<ellipse cx="'+x+'" cy="'+(y-.4)+'"')
     expect(shadow >= 0 && shadow < ROOM.indexOf('href="#cafeChair"')).toBe(true)
@@ -75,7 +75,7 @@ test('front occluders cover desks, chairs, all plants, cafe tables and sofa; own
   expect(Math.max(ROOM.lastIndexOf('href="#cafeChair"'), ROOM.lastIndexOf('href="#cafeChairFront"')) < ROOM.indexOf('href="#cafe-tables"')).toBe(true)
   expect(VECTOR_OCCLUDER_DEFS.voCafeChair!.includes('href="#cafeChair"')).toBe(true)
   const between = vectorOcclusion()
-  between.wrap('<g/>', 105, undefined, [325, 335])
+  between.wrap('<g/>', 100, undefined, [325, 335])
   expect(between.defs().includes('clip-path="url(#visibleChairs)"')).toBe(true)
   const ahead = vectorOcclusion()
   ahead.wrap('<g/>', 152, undefined, [325, 335])
