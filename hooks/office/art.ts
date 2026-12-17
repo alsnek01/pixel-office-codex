@@ -249,8 +249,8 @@ const CAFE_CHAIR = line('M-5-5l-1 4M3-5l1 4M-5-5Q-9-14-5-14Q1-14-3-6M-5-5Q-1-6 2
   line('M-5-6Q-9-12-5-11Q-1-13-5-6', '#f6eed8', .56) + ellipse(-.6, -5.4, 5.4, 2.5, '#a7bdb0') +
   ellipse(-.6, -6, 5.4, 2.2, '#f5f0dc') + ellipse(-.6, -6.3, 4.5, 1.7, '#74a393')
 // The back seat's chair seen from the front: a hoop back the sitter mostly hides.
-const CAFE_CHAIR_FRONT = line('M-5-6l-.5 6M5-6l.5 6', '#c7d6ca', .85) + line('M-5.3-7V-15Q-5.3-20 0-20Q5.3-20 5.3-15V-7', '#c7d6ca', .9) +
-  line('M-3-8V-14.5Q-3-17.4 0-17.4Q3-17.4 3-14.5V-8', '#f6eed8', .5) + ellipse(0, -6.4, 6, 1.9, '#a7bdb0') + ellipse(0, -7, 6, 1.6, '#f5f0dc') + ellipse(0, -7.2, 5, 1.2, '#74a393')
+const CAFE_CHAIR_FRONT = line('M-4-6l-.4 6M4-6l.4 6', '#c7d6ca', .85) + line('M-3.6-6.5V-10.5Q-3.6-14 0-14Q3.6-14 3.6-10.5V-6.5', '#c7d6ca', .85) +
+  line('M-2-7.3V-10.3Q-2-12.3 0-12.3Q2-12.3 2-10.3V-7.3', '#f6eed8', .5) + ellipse(0, -5.4, 5, 1.8, '#a7bdb0') + ellipse(0, -6, 5, 1.5, '#f5f0dc') + ellipse(0, -6.2, 4.1, 1.1, '#74a393')
 const chairAt = (seat: TableSeat): string => seat.side === 'back' ? use('cafeChairFront', seat.x, seat.y) : seat.side === 'left' ? use('cafeChair', seat.x, seat.y)
   : `<use href="#cafeChair" transform="translate(${seat.x} ${seat.y}) scale(-1 1)"/>`
 const PENDANT = def('pendant', ellipse(0, 9, 23, 23, 'url(#gh)') + path('M-7 0l4-5h6l4 5Z', '#24463f') +
