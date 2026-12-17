@@ -121,15 +121,18 @@ const clutterShape = (x: number, y: number, kind: ClutterKind): string => {
 const CLUTTER_KINDS: readonly ClutterKind[] = ['pages', 'stack', 'tower', 'box', 'boxes', 'ball', 'sheets']
 const CLUTTER_DEFS = CLUTTER_KINDS.map(kind => def('pile-' + kind, clutterShape(0, 0, kind))).join('')
 // Only the opaque symbol is replayed at knees and in front of passing walkers.
-const TABLE_RY = KITCHEN_TABLES[0].ry, LEG = TABLE_RY - 10
-const FLOWER = 'c-12-10 12-10 0 0c14-8 14 8 0 0c12 10-12 10 0 0c-14 8-14-8 0 0z'
+const { rx: TABLE_RX, ry: TABLE_RY } = KITCHEN_TABLES[0]
+// A long table under a cream cloth with a sage runner, a small vase and a candle.
+const CLOTH = TABLE_RX + 1, HEM = 'q1.5 2.2 3 0'.repeat(Math.round(CLOTH * 2 / 3))
 const CAFE_TOP = def('gardenTable',
-  line('M-4 ' + (4 + LEG) + 'q5 7 13 9q3 0 1-2M4 ' + (4 + LEG) + 'q-5 7-13 9q-3 0-1-2', '#a6bbb0', 1) +
-  line('M-6 ' + (8 + LEG) + 'q1 3 6 3t6-3M0 ' + (9 + LEG) + 'v5', '#e9e7ce', .8) +
-  ellipse(0, 1.6, 15.4, TABLE_RY + .3, '#849e92') + ellipse(0, 0, 15, TABLE_RY, '#ecead9') +
-  ellipse(0, 0, 13.4, TABLE_RY - 1.3, '#b3c7b7') + ellipse(0, 0, 12.8, TABLE_RY - 1.9, '#e3e4d6') +
-  line('M0-12' + FLOWER + 'M0 12' + FLOWER, '#91a99a', .52) +
-  ellipse(0, -12, 1.5, 1, '#bc965f') + ellipse(0, 12, 1.5, 1, '#bc965f') + line('M-12 ' + (6 + LEG) + 'q12 8 24 0', '#ffffec', .55))
+  line('M' + (3 - TABLE_RX) + ' ' + TABLE_RY + 'v7q0 2-2 2M' + (TABLE_RX - 3) + ' ' + TABLE_RY + 'v7q0 2 2 2M' + (3 - TABLE_RX) + ' ' + (TABLE_RY + 5) + 'q' + (TABLE_RX - 3) + ' 3 ' + (2 * TABLE_RX - 6) + ' 0', '#d9dccb', 1) +
+  rect(-CLOTH, -TABLE_RY, 2 * CLOTH, 2 * TABLE_RY, '#f4f1e4', 3) +
+  line('M' + (-CLOTH) + ' ' + TABLE_RY + HEM, '#f4f1e4', 2) +
+  line('M' + (1 - CLOTH) + ' ' + (TABLE_RY - 1) + 'h' + (2 * CLOTH - 2), '#d8d2bd', .5) +
+  rect(-3.5, -TABLE_RY, 7, 2 * TABLE_RY + 2, '#6f9a83') + line('M-3.5' + ' ' + (-TABLE_RY) + 'v' + (2 * TABLE_RY + 2) + 'M3.5 ' + (-TABLE_RY) + 'v' + (2 * TABLE_RY + 2), '#e8d9a8', .45) +
+  ellipse(0, -6, 2.6, 2, '#b7795a') + line('M0-7v-4M-1.2-8l-1.3-3M1.2-8l1.3-3', '#55795f', .6) +
+  ellipse(0, -11.6, 1.3, 1.1, '#f1c8d0') + ellipse(-2.6, -10.8, 1.1, 1, '#f6e2a0') + ellipse(2.6, -10.8, 1.1, 1, '#f6e2a0') +
+  ellipse(0, 8, 2, 1.7, '#fff8e2') + ellipse(0, 7.5, 1.3, 1, '#e9d9b0'))
 const CAFE_SHADOWS = KITCHEN_TABLES.map(({ x, y, rx }) => ellipse(x, y + TABLE_RY + 3, rx, 2.35, '#0e1820', ' opacity=".41"')).join('')
 const CAFE_TABLES = KITCHEN_TABLES.map(({ x, y }) => use('gardenTable', x, y))
 // Only knees belong behind the near rim; heads must remain above the top.
@@ -137,9 +140,15 @@ const kneeClip = (seat: TableSeat): string => 'cafe-knees-' + seat.x + '-' + sea
 // A chair can be ahead of the walker while its table is behind. Exclude
 // both rims from the chair repaint so the legs never show through the top.
 const CHAIR_CLIP = '<clipPath id="visibleChairs"><path clip-rule="evenodd" d="M300 68h80v90h-80z' +
-  KITCHEN_TABLES.map(({ x, y }) => `M${x - 14.95} ${y - .9}a15 ${TABLE_RY} 0 0 1 29.9 0a15.4 ${TABLE_RY + .3} 0 1 1-29.9 0Z`).join('') + '"/></clipPath>'
+  KITCHEN_TABLES.map(({ x, y }) => `M${x - CLOTH} ${y - TABLE_RY}h${2 * CLOTH}v${2 * TABLE_RY + 2}h${-2 * CLOTH}Z`).join('') + '"/></clipPath>'
+// Knees under the cloth are cut out of the sitter rather than covered by a
+// second tablecloth: a repaint would sit above the room's light as a pale box.
+const kneeCut = (seat: TableSeat): string => {
+  const { x } = KITCHEN_TABLES[seat.table], left = Math.max(seat.x - 8, x - CLOTH), right = Math.min(seat.x + 8, x + CLOTH)
+  return '<path clip-rule="evenodd" d="M-20-60h440v360h-440zM' + left + ' ' + (seat.y - 4) + 'h' + (right - left) + 'v8h' + (left - right) + 'z"/>'
+}
 const CAFE_DEFS = CHAIR_CLIP + CAFE_TOP + def('cafe-tables', CAFE_TABLES.join('')) + Object.values(TABLE_SEATS).map(seat =>
-  '<clipPath id="' + kneeClip(seat) + '">' + rect(seat.x - 8, seat.y - 4, 16, 8, '#fff') + '</clipPath>'
+  '<clipPath id="' + kneeClip(seat) + '">' + kneeCut(seat) + '</clipPath>'
 ).join('')
 const TABLE = use('cafe-tables')
 /** Place a shared pile symbol at its original bottom-left anchor. */
@@ -343,8 +352,8 @@ export const VECTOR_OCCLUDERS = [
 export const atTable = (seat: TableSeat, snack = false, rest?: RestGesture): { body: string; front: string; snack: string } => {
   const placeRest = (body: string): string => atSeat(seat, '<g transform="translate(-8 -21)">' + body + '</g>')
   return {
-    body: (rest === undefined ? atSeat(seat, use('kS', -8, -21)) : placeRest(rest.draw(use('kS')))) +
-      '<g clip-path="url(#' + kneeClip(seat) + ')">' + TABLE + '</g>',
+    body: '<g clip-path="url(#' + kneeClip(seat) + ')">' +
+      (rest === undefined ? atSeat(seat, use('kS', -8, -21)) : placeRest(rest.draw(use('kS')))) + '</g>',
     front: '',
     snack: rest !== undefined ? placeRest(rest.props(true)) : snack ? atSeat(seat, use('snackSide', -8, -21)) : '',
   }

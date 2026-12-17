@@ -266,7 +266,7 @@ export const STATIONS = {
 /** Round cafe tops in perspective: center and radii; the floor is 10px below. */
 // Leave about 13px between the counter, table silhouettes and sofa back.
 export const KITCHEN_TABLES = [
-  { x: 337, y: 112, rx: 15, ry: 25 },
+  { x: 337, y: 112, rx: 12, ry: 21 },
 ] as const
 
 export type TableSeat = { side: 'left' | 'right'; x: number; y: number; table: 0 }

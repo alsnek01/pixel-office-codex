@@ -87,7 +87,7 @@ let swapCaptureAt: number | undefined
 const recentFrames: { at: number; finishedAt: number; shift: number; scene: unknown; sources: string[] }[] = []
 
 /** Keep in step with .claude-plugin/plugin.json. */
-const OFFICE_VERSION = '0.20.2'
+const OFFICE_VERSION = '0.20.3'
 const sceneAtom = atom({ plugin: 'pixel-office-codex', key: 'scene' } as const, emptyScene(), { shape: 'scene-8' })
 
 // One change at a time: each job reads, changes and writes the state, and the
