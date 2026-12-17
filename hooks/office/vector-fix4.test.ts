@@ -10,9 +10,9 @@ import { snackGesture } from './snack'
 import { departureFeel } from './game-feel'
 import { socialFrame } from './social'
 import { renderOfficeLayers } from './scene'
-import { pointOf } from './layout'
+import { KITCHEN_TABLES, TABLE_SEATS, pointOf } from './layout'
 import { vectorOcclusion } from './vector-occlusion'
-import { VECTOR_OCCLUDERS } from './art'
+import { DEFS, ROOM, VECTOR_OCCLUDERS, VECTOR_OCCLUDER_DEFS, atTable } from './art'
 
 const sheet: CharacterSheet = { keys: ['v'], roster: ['v'], columns: [{ status: 'custom', vector: readVectorCharacter(syntheticVector()), pose: () => '' }] }
 const walker = (spot: string, act: OfficeWalker['act'] = 'idle', id = 'main'): OfficeWalker => ({ id, kind: id === 'main' ? 'main' : 'sub', cast: 'plain', title: '', look: 0, appearance: 'v', act, from: [...pointOf(spot)], route: [spot], departAt: 0, arriveAt: 0 })
@@ -64,10 +64,35 @@ for (const [spot,act] of [['ta','idle'],['sa','rest'],['d0','think'],['d0','ask'
 })
 
 test('front occluders cover desks, chairs, all plants, cafe tables and sofa; own cafe seat keeps knee overlay',()=>{
-  for(const depth of [109,159,123,173,88,154,97,112,105,135,131,146,158,188,160,190]) expect(VECTOR_OCCLUDERS.some(o=>o.y===depth)).toBe(true)
-  const seated=vectorOcclusion();seated.wrap('<g/>',97,0,[313,339])
-  const table=VECTOR_OCCLUDERS.findIndex(o=>'table' in o && (o.table as number | string)===0)
-  expect(seated.defs().includes('href="#vf'+table+'"')).toBe(false)
+  for(const depth of [109,159,123,173,88,154,97,112,105,135,131,146,171,188,160,190]) expect(VECTOR_OCCLUDERS.some(o=>o.y===depth)).toBe(true)
+  for (const {x,y} of KITCHEN_TABLES) {
+    const shadow = ROOM.indexOf('<ellipse cx="'+x+'" cy="'+(y+13)+'"')
+    expect(shadow >= 0 && shadow < ROOM.indexOf('href="#cafeChair"')).toBe(true)
+  }
+  expect(ROOM.lastIndexOf('href="#cafeChair"') < ROOM.indexOf('href="#cafe-tables"')).toBe(true)
+  expect(VECTOR_OCCLUDER_DEFS.voCafeChair!.includes('href="#cafeChair"')).toBe(true)
+  const between = vectorOcclusion()
+  between.wrap('<g/>', 144, undefined, [348, 357])
+  expect(between.defs().includes('clip-path="url(#visibleChairs)"')).toBe(true)
+  expect(between.defs().includes('href="#gardenTable"')).toBe(false)
+  expect(ROOM.match(/href="#officePlant"/g)?.length).toBe(2)
+  expect(VECTOR_OCCLUDERS.filter(o=>o.svg.includes('#voPlant')).map(o=>o.y)).toEqual([88,154])
+  for(const seat of Object.values(TABLE_SEATS)){
+    const {x,y}=KITCHEN_TABLES[seat.table]
+    const id='cafe-knees-'+seat.x+'-'+seat.y
+    const body=atTable(seat).body
+    expect(body.includes('clip-path="url(#'+id+')"')).toBe(true)
+    expect(/href="#kS".*clip-path=.*href="#cafe-tables"/.test(body)).toBe(true)
+    expect(DEFS.includes('id="'+id+'"><rect x="'+(seat.x-8)+'" y="'+(seat.y-4)+'" width="16" height="8"')).toBe(true)
+    const view=[x-10,x+10] as const
+    const free=vectorOcclusion(), seated=vectorOcclusion()
+    free.wrap('<g/>',y,undefined,view)
+    seated.wrap('<g/>',y,seat.table,view)
+    const copy='<use href="#gardenTable" x="'+x+'" y="'+y+'"/>'
+    expect(DEFS.includes(copy)).toBe(true)
+    expect(free.defs().includes(copy)).toBe(true)
+    expect(seated.defs().includes(copy)).toBe(false)
+  }
 })
 
 test('vector walk repaints furniture without masks; bunny-only documents add no copies',()=>{
@@ -83,6 +108,9 @@ test('sofa copies skip while anyone sits there or heads there',()=>{
   const sofa=VECTOR_OCCLUDERS.findIndex(o=>'table' in o && o.table==='sofa')
   const free=vectorOcclusion();free.wrap('<g/>',150,undefined,[315,345],160)
   expect(free.defs().includes('id="vf'+sofa+'"')).toBe(true)
+  const behind=vectorOcclusion();behind.wrap('<g/>',165,undefined,[335,368])
+  expect(behind.defs().includes('id="vf'+sofa+'"')).toBe(true)
+  expect(behind.defs().includes('href="#globeFace"')).toBe(true)
   const busy=vectorOcclusion(new Set(['sofa']));busy.wrap('<g/>',150,undefined,[315,345],160)
   expect(busy.defs().includes('id="vf'+sofa+'"')).toBe(false)
 })

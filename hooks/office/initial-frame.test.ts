@@ -96,7 +96,7 @@ test('first paint opens the door only within the entry and exit windows', () => 
   expect(rule(shifted, 'k0move').split(';')[0]).toBe(rule(born, 'k0move').split(';')[0])
 })
 
-test('first paint samples daylight, twilight and the skyline at the local clock', () => {
+test('first paint samples daylight, twilight and the greenhouse sky at the local clock', () => {
   for (const [minute, night, day, dawn, dusk] of [
     [0,1,0,0,0], [300,1,0,0,0], [340,5/9,4/9,1,0], [345,.5,.5,.9,0], [390,0,1,0,0],
     [720,0,1,0,0], [1050,0,1,0,0], [1060,0,1,0,.85*2/3], [1065,.25,1,0,.85],
@@ -108,11 +108,18 @@ test('first paint samples daylight, twilight and the skyline at the local clock'
       expect(Math.abs(opacity(rule(svg, cls)) - value) < .00001).toBe(true)
     }
     if (minute === 720) {
-      expect(rule(svg, 'sky-sun').includes('translate(90px,5px)')).toBe(true)
+      expect(rule(svg, 'sky-sun').includes('translate(165px,9px)')).toBe(true)
       expect(opacity(rule(svg, 'sky-afternoon'))).toBe(0)
-      expect(opacity(rule(svg, 'city-noon-shadow'))).toBe(.3)
+      expect(opacity(rule(svg, 'sunlight'))).toBe(1)
+      expect(opacity(rule(svg, 'sky-stars'))).toBe(0)
     }
-    if (minute === 0) expect(rule(svg, 'sky-moon').includes('translate(126px,8px)')).toBe(true)
+    if (minute === 0) {
+      expect(rule(svg, 'sky-moon').includes('translate(150px,10px)')).toBe(true)
+      expect(opacity(rule(svg, 'sky-stars'))).toBe(1)
+      expect(opacity(rule(svg, 'star-a'))).toBe(.35)
+      expect(opacity(rule(svg, 'sunlight'))).toBe(0)
+    }
+    if (minute === 1050) expect(opacity(rule(svg, 'sunlight'))).toBe(.3)
   }
 })
 

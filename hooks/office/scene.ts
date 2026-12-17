@@ -17,7 +17,7 @@ import {
   fridgeLight,
   fridgeOpen,
   stickyAt,
-  globeLand,
+  GLOBE_SPIN,
   nightCss,
   rackLights,
   screenGlow,
@@ -663,7 +663,7 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
   const searcher = people.find(walker => isAt(walker, ['cbA', 'cbB'], 'search'))
   const brewer = people.find(walker => destOf(walker) === 'cof')
   back += searcher === undefined ? '' : showFrom(searcher.arriveAt, now, drawerOpen())
-  back += globeLand(people.some(walker => isAt(walker, ['glA', 'glB'], 'web')))
+  if (people.some(walker => isAt(walker, ['glA', 'glB'], 'web'))) css += GLOBE_SPIN
   back += brewer === undefined ? '' : showFrom(brewer.arriveAt, now, steamAt(363, 36))
 
   // The fridge: open while someone looks inside; a new sticky goes up once they are there.
@@ -877,7 +877,7 @@ const modelsOf = (subs: readonly OfficeWalker[]): string => {
 export const describeOffice = (scene: OfficeScene): string => {
   const main = scene.walkers.find(walker => walker.kind === 'main')
   const subs = scene.walkers.filter(walker => walker.kind === 'sub')
-  const parts = ['A dark modern office with toon characters.']
+  const parts = ['A glasshouse office with plants and garden tables.']
 
   if (main !== undefined) {
     const model = main.cast === 'plain' ? '' : ` (${MODEL_NAMES[main.cast]})`
