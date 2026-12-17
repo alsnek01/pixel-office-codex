@@ -2,6 +2,13 @@
 
 Each version is a git tag (`vX.Y.Z`) and a GitHub release. Pin the one you have reviewed.
 
+## 0.20.0 — 2026-12-17
+
+- 배경 테마 구조 추가 (`hooks/office/themes/`): 온실(기본), 크리스마스 온실
+- `/office-theme`: 인자 없으면 목록·현재 테마 표시, 이름(`christmas`, `크리스마스`, `온실`)으로 전환·저장 (`~/.claude/pixel-office/theme.txt`)
+- 크리스마스 온실: 눈 덮인 바깥 풍경, 내리는 눈, 삼색 줄전구, 문 리스, 트리·선물, 화분 리본 (배경 추가 1,974자 이하)
+- 용량 계산은 선택된 테마 배경 길이 기준
+
 ## 0.19.1 — 2026-12-17
 
 - 쉬는 캐릭터의 좌우 움직임 제거(흔들기, 둘러보기, 옆 기대기, 대화 기울기, 간식 숙이기의 가로 이동). 위아래 숨쉬기·끄덕임만 남김

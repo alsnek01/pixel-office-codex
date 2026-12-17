@@ -4,11 +4,8 @@
 import type { OfficeAct, OfficeCast, OfficeScene, OfficeWalker } from '../../types'
 import {
   CSS,
-  DEFS,
   GLOWING,
   MOTION,
-  NIGHT_LIGHTS,
-  ROOM,
   STICKY_SPOTS,
   atTable,
   clutterAt,
@@ -24,6 +21,7 @@ import {
   screenOf,
   steamAt,
 } from './art'
+import { themeFor } from './themes/index'
 import { bunnyStyle } from './casts'
 import { characterFrame, hasVectors, vectorOf } from './characters'
 import type { CharacterSheet } from './characters'
@@ -542,6 +540,7 @@ type OfficeRenderOptions = {
   compactWalk?: boolean
 }
 const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderOptions = {}, quality?: number, keepPriority = true): string => {
+  const theme = themeFor(scene.themeId)
   const vectorMode = hasVectors(opts.characters)
   const characters = characterFrame(opts.characters)
   const rests = restFrame()
@@ -699,9 +698,9 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
     // The top stays in view and a wide window crops the floor: the board is up there.
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ${-TITLE_BAR} ${W} ${H + TITLE_BAR}" preserveAspectRatio="xMidYMin meet" shape-rendering="auto">`,
     // Long loops keep their phase across redraws instead of starting over.
-    `<style>${CSS}${MOTION}${vectorMode ? VECTOR_CSS : ''}${nightCss(opts.dark === true, opts.daySeconds)}.cd{animation-delay:-${now % 96_000}ms}${opts.characters === undefined ? '' : OVERRIDE_LIFE_CSS + `.fa,.fb{animation-delay:-${now % 440}ms}`}${opts.compactWalk ? (vectorMode ? '@keyframes compactGait{0%,50%,100%{transform:none}25%,75%{transform:translateY(-.4px)}}' : '@keyframes compactGait{0%,100%{transform:rotate(-1.5deg)}25%,75%{transform:translateY(-.4px)}50%{transform:rotate(1.5deg)}}') + '.compact-gait{animation:compactGait 440ms ease-in-out infinite;transform-origin:0px 0px}@media(prefers-reduced-motion:reduce){.compact-gait{animation:none}}' : ''}${css}${rests.css()}${social.css()}${[...snackPrograms].join('')}</style>`,
-    snackDefinitions(shareSnacks ? sharedVectorSnackDefinitions(DEFS) : DEFS, snacks).replace('</defs>', `${walkDefs}${occlusion.defs()}${vectorMode ? snackDefinitions(shareSnacks ? SHARED_VECTOR_SNACK_DEFS : VECTOR_SNACK_DEFS, snacks) : ''}</defs>`),
-    `<g data-office-layer="room">${ROOM}</g><g data-office-layer="actors">`,
+    `<style>${CSS}${MOTION}${theme.css(now)}${vectorMode ? VECTOR_CSS : ''}${nightCss(opts.dark === true, opts.daySeconds)}.cd{animation-delay:-${now % 96_000}ms}${opts.characters === undefined ? '' : OVERRIDE_LIFE_CSS + `.fa,.fb{animation-delay:-${now % 440}ms}`}${opts.compactWalk ? (vectorMode ? '@keyframes compactGait{0%,50%,100%{transform:none}25%,75%{transform:translateY(-.4px)}}' : '@keyframes compactGait{0%,100%{transform:rotate(-1.5deg)}25%,75%{transform:translateY(-.4px)}50%{transform:rotate(1.5deg)}}') + '.compact-gait{animation:compactGait 440ms ease-in-out infinite;transform-origin:0px 0px}@media(prefers-reduced-motion:reduce){.compact-gait{animation:none}}' : ''}${css}${rests.css()}${social.css()}${[...snackPrograms].join('')}</style>`,
+    snackDefinitions(shareSnacks ? sharedVectorSnackDefinitions(theme.defs) : theme.defs, snacks).replace('</defs>', `${walkDefs}${occlusion.defs()}${vectorMode ? snackDefinitions(shareSnacks ? SHARED_VECTOR_SNACK_DEFS : VECTOR_SNACK_DEFS, snacks) : ''}</defs>`),
+    `<g data-office-layer="room">${theme.room}</g><g data-office-layer="actors">`,
     back,
     paper(scene, janitor, now, false),
     bodies,
@@ -711,7 +710,7 @@ const renderOfficeMarkup = (scene: OfficeScene, now: number, opts: OfficeRenderO
     GLOWING,
     lit,
     over,
-    `<g class="night">${NIGHT_LIGHTS}${glow}</g>`,
+    `<g class="night">${theme.nightLights}${glow}</g>`,
     '</g></svg>',
   ].join(''), new Set(scene.walkers.map(walker => walker.kind === 'main' ? 'claude' : walker.kind === 'janitor' ? 'janitor' : walker.cast)))
   if (markup.length > 118_000) markup = shareFrameMotion(markup)
@@ -747,7 +746,7 @@ const renderVectorOffice = (scene: OfficeScene, now: number, opts: OfficeRenderO
   if (plans === undefined) { plans = new Map(); vectorPlans.set(scene, plans) }
   let variants = plans.get(sheet)
   if (variants === undefined) { variants = new Map(); plans.set(sheet, variants) }
-  const variant = JSON.stringify([opts.dark === true, opts.daySeconds === undefined, opts.compactWalk === true,
+  const variant = JSON.stringify([scene.themeId, opts.dark === true, opts.daySeconds === undefined, opts.compactWalk === true,
     [...opts.activeCodex ?? []].sort(), opts.customRestMotions === true ? [...opts.castConfig?.motions ?? []] : null])
   let plan = variants.get(variant)
   const withPlan = (retained: ReadonlySet<string>): CharacterSheet => ({ ...sheet,

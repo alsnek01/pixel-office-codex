@@ -8,7 +8,15 @@ const rect = (fill: string): string => `<path d="M5-${TITLE_BAR}H${W-5}V${WALL_B
 const gradient = (id: string, colors: readonly string[]): string => `<linearGradient id="${id}" x2="0" y2="1">${colors.map((color, i) => `<stop offset="${i / (colors.length - 1)}" stop-color="${color}"/>`).join('')}</linearGradient>`
 const sky = (id: string, cls: string): string => `<g class="${cls}">${rect(`url(#${id})`)}</g>`
 
-export const SKY_DEFS = [
+export type Landscape = {
+  hills: readonly [string, string, string, string]
+  fir: string
+  branches: string
+  shrubs: string
+  shade: string
+}
+
+export const skyDefs = (land: Landscape): string => [
   `<clipPath id="skyClip">${rect('#fff')}</clipPath>`,
   gradient('skyMorning', ['#688ca9','#acbfcb','#d1c9ad']),
   gradient('skyNoon', ['#4985ae','#8bbdd0','#fee2b5']),
@@ -24,11 +32,11 @@ export const SKY_DEFS = [
   '<g id="skyBirds" fill="none" stroke="#4c6376" stroke-width=".35" stroke-linecap="round"><path d="M0 1q1-1 2 0q1-1 2 0M5 3q.8-.8 1.6 0q.8-.8 1.6 0"/></g>',
   '<g id="skyClouds"><use href="#skyCloud" transform="translate(12 12) scale(1.4 1)"/><use href="#skyCloud" transform="translate(48 19) scale(.8 .65)"/><use href="#skyCloud" transform="translate(86 9) scale(1.7 .85)"/><use href="#skyCloud" transform="translate(124 16) scale(1.1 .7)"/><use href="#skyCloud" transform="translate(164 8) scale(.8 .6)"/></g>',
   '<g id="skyStars" fill="none" stroke="#b4c5dd" stroke-width=".5"><path class="star-a" d="M6 6h.4M38 3h.3M64 17h.3M103 6h.5M140 21h.3M163 4h.3"/><path class="star-b" d="M21 17h.3M54 7h.5M82 4h.3M116 16h.4M151 10h.3M169 24h.3"/><path class="star-c" d="M30 10h1.4m-.7-.7v1.4M75 24h.3M95 14h.3M131 4h1.4m-.7-.7v1.4M155 27h.3" stroke-width=".3"/></g>',
-  '<g id="fir"><path d="M0 0l-7 1 4-8h-2l3-7h-2l4-10 4 10h-2l3 7H3L7 1Z" fill="#284c43"/></g>',
+  '<g id="fir"><path d="M0 0l-7 1 4-8h-2l3-7h-2l4-10 4 10h-2l3 7H3L7 1Z" fill="' + land.fir + '"/>' + land.branches + '</g>',
   '<pattern id="grove" width="82" height="64" patternUnits="userSpaceOnUse">' +
     '<use href="#fir" x="9" y="56"/><use href="#fir" x="23" y="63"/><use href="#fir" x="72" y="59"/>' +
-    '<path d="M0 64V54q7-6 14 0 7-4 13 1 6-8 14-3 7-2 10 4 6-5 12-4 6-7 13 0l6 2v10Z" fill="#24463c"/></pattern>',
-  '<linearGradient id="eve" x2="0" y2="1"><stop stop-color="#10213f" stop-opacity="0"/><stop offset=".28" stop-color="#10213f" stop-opacity=".71"/></linearGradient>',
+    '<path d="M0 64V54q7-6 14 0 7-4 13 1 6-8 14-3 7-2 10 4 6-5 12-4 6-7 13 0l6 2v10Z" fill="' + land.shrubs + '"/></pattern>',
+  '<linearGradient id="eve" x2="0" y2="1"><stop stop-color="#10213f" stop-opacity="0"/><stop offset=".28" stop-color="#10213f" stop-opacity="' + land.shade + '"/></linearGradient>',
 ].join('')
 
 // Roof, rear panes and side returns share a single sky. The hills cover both
@@ -37,19 +45,19 @@ const stars = '<g class="sky-stars">' +
   '<use href="#skyStars" x="4" y="-11"/><use href="#skyStars" x="174" y="-8"/>' +
   '<use href="#skyStars" x="42" y="9"/><use href="#skyStars" x="210" y="13"/>' +
   '<path fill="none" stroke="#e8f5ff" stroke-width=".8" d="M32 5h1M60 9h1M113-7h2m-1-1v2M145 5h1M127 22h1M160 21h1M197 12h1M240-3h1M298 12h1M357-7h1M17 17h1M87 2h1M111 13h2m-1-1v2M179 27h1M204 4h1M223 10h1M266 14h2m-1-1v2M320 2h1M373 12h1"/></g>'
-const hills = '<path fill="#799f9a" d="M5 38Q26 21 64 35T126 37Q151 18 194 36Q217 46 252 29T323 32Q357 23 379 36V76L336 64H48L5 76Z"/>' +
-  '<path fill="#517d73" d="M5 37Q46 49 74 41T145 46Q181 32 219 42T287 35Q344 24 379 46V64H5Z"/>' +
-  '<path fill="#356354" d="M5 46Q42 33 87 48T167 49Q196 54 218 47T310 48L379 37V64H5Z"/>' +
-  '<path fill="url(#grove)" d="M5 30H379V64H5Z"/><path fill="#26453d" d="M5 62H48L5 76ZM336 62H379V76Z"/>' +
+const hills = (colors: Landscape['hills']): string => '<path fill="' + colors[0] + '" d="M5 38Q26 21 64 35T126 37Q151 18 194 36Q217 46 252 29T323 32Q357 23 379 36V76L336 64H48L5 76Z"/>' +
+  '<path fill="' + colors[1] + '" d="M5 37Q46 49 74 41T145 46Q181 32 219 42T287 35Q344 24 379 46V64H5Z"/>' +
+  '<path fill="' + colors[2] + '" d="M5 46Q42 33 87 48T167 49Q196 54 218 47T310 48L379 37V64H5Z"/>' +
+  '<path fill="url(#grove)" d="M5 30H379V64H5Z"/><path fill="' + colors[3] + '" d="M5 62H48L5 76ZM336 62H379V76Z"/>' +
   '<g class="night"><path fill="url(#eve)" d="M5 16H379V76L336 64H48L5 76Z"/></g>'
 
-export const SKY = '<g clip-path="url(#skyClip)"><g class="day">' +
+export const skyView = (land: Landscape): string => '<g clip-path="url(#skyClip)"><g class="day">' +
   rect('url(#skyMorning)') + sky('skyNoon','sky-noon') + sky('skyAfternoon','sky-afternoon') + sky('skyPeach','dawn') + sky('skySundown','dusk') +
   '<g class="sky-sun">' + use('skySun') + '</g><g class="sky-cloud" color="#fdfbf0">' +
   '<use href="#skyClouds" x="-10" y="-7"/><use href="#skyClouds" x="196" y="-4"/><use href="#skyClouds" x="84" y="13"/></g>' +
   '<g class="sky-birds">' + use('skyBirds') + '</g></g><g class="night">' +
   rect('url(#skyDeep)') + sky('skyBlueHour','blue-hour') + sky('skyPeach','dawn') + stars +
-  '<g class="sky-moon-light"><g class="sky-moon">' + use('skyMoon') + '</g></g></g></g>' + hills
+  '<g class="sky-moon-light"><g class="sky-moon">' + use('skyMoon') + '</g></g></g></g>' + hills(land.hills)
 
 const at = (hour: number): string => `${Number((hour / 24 * 100).toFixed(8))}%`
 const opacityFrames = (name: string, stops: readonly (readonly [number, number])[]): string =>

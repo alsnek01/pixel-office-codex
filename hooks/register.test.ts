@@ -17,6 +17,10 @@ const setup = (on: On, persisted?: OfficeIntent, persistedScene?: OfficeScene) =
   let scene: OfficeScene = persistedScene ?? { walkers: [] }
   let folder: 'missing' | 'empty' | 'unreadable' | 'characters' = 'empty'
   let cast: string | undefined
+  let preference: string | undefined
+  let themeReads = 0
+  let writable = true
+  let extraThemes: Record<string, string> = {}
   const calls: ToolCallInput[] = []
   let reply: (e: ToolCallInput) => ToolCallResult | Promise<ToolCallResult> = () => ({ result: {} })
   let scan: Pick<ProcessRunResult, 'exitCode' | 'stdout' | 'stderr'> = { exitCode: 0, stdout: '[]', stderr: '' }
@@ -46,17 +50,32 @@ const setup = (on: On, persisted?: OfficeIntent, persistedScene?: OfficeScene) =
   })
   on('tool.call', (_, e) => { calls.push(e); return reply(e) })
   on('process.run', () => { scans += 1; return { value: { ...scan, isStdoutTruncated: false, isStderrTruncated: false } } })
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
   on('env.get', () => ({ value: 'C:/office-test' }))
-  on('fs.list', () => {
+  on('fs.list', (_, e) => {
+    if (e.path.replaceAll('\\', '/').endsWith('/hooks/office/themes')) {
+      return { value: Object.keys(extraThemes).map(name => ({ name, kind: 'file' as const, isLink: false, size: 128, mtimeMs: 0 })) }
+    }
     if (folder === 'missing') throw new Error('ENOENT: no such file')
     return { value: folder === 'empty' ? [] : [{ name: 'custom.png', kind: 'file' as const, isLink: false, size: 512, mtimeMs: 0 }] }
   })
   on('fs.read', (_, e) => {
+    if (e.path.endsWith('.theme.json')) return { value: extraThemes[e.path.split(/[\\/]/).pop()!] ?? '' }
+    if (e.path.replaceAll('\\', '/').endsWith('/.claude/pixel-office/theme.txt')) {
+      themeReads++
+      if (preference === undefined) throw new Error('ENOENT: no such file')
+      return { value: preference }
+    }
     if (e.path.endsWith('cast.json')) {
       if (cast === undefined) throw new Error('ENOENT: no such file')
       return { value: { base64: btoa(cast) } }
     }
     return { value: { base64: folder === 'characters' ? TEST_CHARACTER_PNG : '' } }
+  })
+  on('fs.write', (_, e) => {
+    if (!writable || !e.path.replaceAll('\\', '/').endsWith('/.claude/pixel-office/theme.txt')) throw new Error('write failed')
+    preference = e.text
+    return { value: undefined }
   })
   on('ui.log', () => ({ value: undefined }))
   on('theme.set', () => ({ value: { isDrawn: true, requestId: 'backdrop' } }))
@@ -72,6 +91,10 @@ const setup = (on: On, persisted?: OfficeIntent, persistedScene?: OfficeScene) =
     scan: (answer: typeof scan) => { scan = answer },
     folder: (value: typeof folder) => { folder = value },
     cast: (value: string | undefined) => { cast = value },
+    preference: () => preference, themeReads: () => themeReads,
+    setPreference: (value: string | undefined) => { preference = value },
+    denyWrites: () => { writable = false },
+    themes: (files: Record<string, string>) => { extraThemes = files },
   }
 }
 
@@ -124,6 +147,66 @@ const staleIntent = () => {
   }
   return intent
 }
+
+test('one bundled theme file extends the registry on start without replacing builtins', async ($, on) => {
+  const h = setup(on)
+  const spring = { id: 'spring', name: '봄', description: '봄 온실', room: '<use href="#petal"/>',
+    defs: '<circle id="petal" r="1"/>', css: '.petal{fill:pink}', nightLights: '<path d="M20 30h1"/>' }
+  h.themes({
+    'bad.theme.json': '{',
+    'spring.theme.json': JSON.stringify(spring),
+    'duplicate.theme.json': JSON.stringify({ ...spring, id: 'christmas' }),
+  })
+  h.setPreference('spring')
+  await sessionStart($)
+  await h.clock.settle()
+  expect(h.scene().themeId).toBe('spring')
+  const ui = await $.ui.mount({ plugin: 'pixel-office-codex', surface: 'desktop', component: 'Backdrop', props: { scene: 'office', plugin: 'pixel-office-codex', glass: false } })
+  const svg = JSON.stringify(await ui.drawn())
+  expect(svg).toContain('#petal')
+  expect(svg).toContain('M20 30h1')
+  await ui.unmount()
+  h.themes({})
+  await sessionStart($)
+  expect(h.scene().themeId).toBe('greenhouse')
+})
+
+test('office-theme lists, saves, reloads and redraws without polling the file', async ($, on) => {
+  const h = setup(on)
+  const run = async (args = '') => (await $.command.run({
+    command: 'office-theme', args, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 },
+  })).text
+  await sessionStart($)
+  await h.clock.settle()
+  const ui = await $.ui.mount({ plugin: 'pixel-office-codex', surface: 'desktop', component: 'Backdrop', props: { scene: 'office', plugin: 'pixel-office-codex', glass: false } })
+  const snowy = async () => JSON.stringify(await ui.drawn()).includes('@keyframes xf')
+  expect(await snowy()).toBe(false)
+  expect(await run()).toContain('온실 (greenhouse) [현재]')
+  expect(h.preference()).toBeUndefined()
+  expect(await run(' 크리스마스 ')).toContain('변경하고 저장함')
+  await h.clock.settle()
+  expect(await snowy()).toBe(true)
+  expect(h.preference()).toBe('christmas\n')
+  expect(await run('unknown')).toContain('알 수 없는 테마')
+  expect(await run()).toContain('크리스마스 (christmas) [현재]')
+  const reads = h.themeReads()
+  h.setPreference('greenhouse\n')
+  await h.clock.advance(5000)
+  expect(h.themeReads()).toBe(reads)
+  expect(await snowy()).toBe(true)
+  await run()
+  await h.clock.settle()
+  expect(await snowy()).toBe(false)
+  await ui.unmount()
+  h.setPreference('christmas')
+  await sessionStart($)
+  expect(h.scene().themeId).toBe('christmas')
+  await run('온실')
+  expect(h.preference()).toBe('greenhouse\n')
+  h.denyWrites()
+  expect(await run('christmas')).toContain('저장하지 못해')
+  expect(h.scene().themeId).toBe('greenhouse')
+})
 
 for (const surface of ['desktop', 'mobile'] as const) test(`real ${surface} backdrop keeps a complete override timeline across motion boundaries`, async ($, on) => {
   const h = setup(on)

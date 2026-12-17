@@ -6,6 +6,7 @@ import type { MovingWalker } from './motion'
 import { renderOfficeLayers, vectorSceneFits } from './scene'
 import { readVectorCharacter } from './vector-character'
 import { syntheticVector } from './vector-fixture'
+import { findTheme, themeFor, themes } from './themes/index'
 
 const sheet: CharacterSheet = { keys: ['custom'], roster: ['custom'], columns: [
   { status: 'custom', vector: readVectorCharacter(syntheticVector()), pose: () => '' },
@@ -138,11 +139,53 @@ test('first paint includes one-shot departure effects and the janitor fade', () 
   expect(Math.abs(uses(draw(cleaning, 300), /^pile-pages$/)[0]! - .68464) < .0001).toBe(true)
 })
 
-test('full-detail planning accounts for the underlying styles and reserve', () => {
-  const scene = { walkers: [walker] }, options = { characters: sheet, daySeconds: 43200 }
-  const longest = Math.max(...[0,5000,5520].map(now => draw(scene, now, sheet).length))
-  const room = 122000 - 2048 - longest
-  expect(room > 0).toBe(true)
-  expect(vectorSceneFits(scene, options, room)).toBe(true)
-  expect(vectorSceneFits(scene, options, room + 1)).toBe(false)
+test('theme names are unambiguous and seasonal art stays within the background budget', () => {
+  const garden = themeFor(), winter = themeFor('christmas')
+  expect(garden.id).toBe('greenhouse')
+  expect(themeFor('missing')).toBe(garden)
+  expect(findTheme('missing')).toBeUndefined()
+  expect(findTheme(' 온실 ')).toBe(garden)
+  expect(findTheme('크리스마스')?.id).toBe('christmas')
+  expect(findTheme(' CHRISTMAS ')).toBe(winter)
+  for (const theme of themes) {
+    expect(findTheme(theme.name)).toBe(theme)
+    expect(findTheme(theme.id)).toBe(theme)
+    expect(theme.description.length > 0).toBe(true)
+  }
+  expect(garden.room.length).toBe(11759)
+  const extra = winter.room.length - garden.room.length + winter.defs.length - garden.defs.length +
+    winter.nightLights.length - garden.nightLights.length + winter.css(17999).length
+  expect(extra > 0 && garden.room.length + extra <= 13738).toBe(true)
+})
+
+test('Christmas snow, bulbs, sky and walk are visible at the current phase without animation', () => {
+  for (const characters of [undefined, sheet]) {
+    for (const [now, hour, night] of [[2500, 12, 0], [4500, 23, 1]] as const) {
+      const svg = draw({ walkers: [walker], themeId: 'christmas' }, now, characters, hour * 3600)
+      expect(opacity(rule(svg, 'night'))).toBe(night)
+      expect(opacity(rule(svg, 'sky-stars'))).toBe(night)
+      expect(rule(svg, 'xf')).toContain('translate:0 ' + now / 250 + 'px')
+      expect(rule(svg, 'xf')).toContain('-' + now + 'ms')
+      expect(svg).toContain('fill="url(#sf)" d="M5-48H379V64H5z"')
+      expect(svg).toContain('prefers-reduced-motion:reduce){.xl,.xf{animation:none}')
+      if (now === 2500) expect(opacity(rule(svg, 'xl'))).toBe(.65)
+      expect(uses(svg, /^xg$/)).toEqual([1, night])
+      expect(rule(svg, 'k0move')).toContain('transform:translate(')
+    }
+  }
+})
+
+test('full-detail planning charges the selected theme and the same reserve', () => {
+  const options = { characters: sheet, daySeconds: 43200 }
+  const capacity = (themeId: string) => {
+    const scene = { walkers: [walker], themeId }
+    const longest = Math.max(...[0,5000,5520].map(now => draw(scene, now, sheet).length))
+    const room = 122000 - 2048 - longest
+    expect(room > 0).toBe(true)
+    expect(vectorSceneFits(scene, options, room)).toBe(true)
+    expect(vectorSceneFits(scene, options, room + 1)).toBe(false)
+    return room
+  }
+  const delta = capacity('greenhouse') - capacity('christmas')
+  expect(delta > 0 && delta <= 1979).toBe(true)
 })

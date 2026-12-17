@@ -3,7 +3,8 @@
 import { DESKS, GLOBE, H, KITCHEN_TABLES, TABLE_SEATS, TITLE_BAR, W, WALL_BOTTOM } from './layout'
 import type { ClutterKind, TableSeat } from './layout'
 import { BUNNY_SPRITES } from './bunny'
-import { SKY, SKY_DEFS, skyCss } from './sky'
+import { skyView, skyDefs, skyCss } from './sky'
+import type { Landscape } from './sky'
 import { SNACK_DEFS, SNACK_CSS } from './snack'
 import { Painter, seeded, text } from './pixel'
 import { REST_DEFS } from './rest-motion'
@@ -151,24 +152,38 @@ const SUN_PATCHES = Array.from({ length: 5 }, (_, i) => {
   return `M${x} 65h44l-14 22H${x - 14}zM${x - 16} 90h44l-34 54h-44z`
 }).join('')
 const BULBS = 'M8 4h.1M24 8h.1M40 10h.1M56 10h.1M72 8h.1M88 4h.1'
-const STRING_LIGHTS = def('stringLights', line('M0 0q48 20 96 0', '#18242b', .6) +
-  line(BULBS, '#ffbb55', 7, ' opacity=".19"') + line(BULBS, '#fff1bc', 2.6))
+export type GreenhouseDecor = {
+  landscape: Landscape
+  weather: string
+  roof: string
+  strandId: string
+  bulbs: string
+  daytimeLights: boolean
+  pot: string
+  door: string
+  floor: string
+  defs: string
+}
 
-const GLASSHOUSE = SKY +
+export const warmBulbs = line(BULBS, '#fff1bc', 2.6)
+const stringLights = (decor: GreenhouseDecor): string => def(decor.strandId, line('M0 0q48 20 96 0', '#18242b', .6) +
+  line(BULBS, '#ffbb55', 7, ' opacity=".19"') + decor.bulbs)
+
+const glasshouse = (decor: GreenhouseDecor): string => skyView(decor.landscape) + decor.weather +
   '<g class="day">' + path('M31-12h18L30 9 19 5zM92-12h32L96 17H68zM100 17l28-29h7l-28 29zM210-12h27l-26 29h-18zM320-12h20l-27 29h-20zM120 19h12l-26 43H94zM137 19h4l-26 43h-4zM217 19h19l-26 43h-19zM359 10l14-6-24 36-11 2Z', '#f9f8e4', ' opacity=".14"') +
   '<g class="sunlight">' + path(SUN_PATCHES, '#ffdf93', ' opacity=".098"') + ellipse(123, 75, 120, 62, 'url(#sunHalo)') + '</g></g>' +
   '<g class="night">' + line(RIBS + 'M5 1H379', '#6196a8', 2.6, ' opacity=".5"') + '</g>' +
   path('M5 0L48 18V63L5 75ZM336 18L379 0V75L336 63Z', '#153d4c', ' opacity=".21"') +
   line(RIBS + 'M5 35L48 39H336L379 35M24 8v61M360 8v61M5 1H379', '#173536', 1.6) +
   line('M5 0L48 18H336L379 0' + SILL, '#1b3431', 2.8) + line('M5 1.5L48 19H336L379 1.5M48 40H336' + SILL, '#719789', .65) +
-  line('M64 1v8M72 1v8M322 1v4M342 1v4', '#273e37', .75) +
-  '<g class="night">' + use('stringLights', 48, 18) + use('stringLights', 144, 18) + use('stringLights', 240, 18) +
-  ellipse(192, 26, 54, 10, 'url(#sunHalo)') + '</g>' + path('M0-12h5v228H0zM379-12h5v228h-5z', '#181c20')
+  decor.roof + line('M64 1v8M72 1v8M322 1v4M342 1v4', '#273e37', .75) +
+  (decor.daytimeLights ? '' : '<g class="night">') + use(decor.strandId, 48, 18) + use(decor.strandId, 144, 18) + use(decor.strandId, 240, 18) +
+  ellipse(192, 26, 54, 10, 'url(#sunHalo)') + (decor.daytimeLights ? '' : '</g>') + path('M0-12h5v228H0zM379-12h5v228h-5z', '#181c20')
 
-const GARDEN_DEFS = [
+const gardenDefs = (decor: GreenhouseDecor): string => [
   def('sprig', path('M0 0Q-9-2-7-7-1-8 0 0Q-4-9 1-12Q5-8 0 0Q2-8 8-6Q7-1 0 0', '#427653') +
     path('M0 0Q-6 0-5-4Q-1-5 0 0Q1-6 5-5Q6-1 0 0', '#86a55b')),
-  def('pot', use('sprig', 0, -6) + path('M-5-6H5L3 0H-3Z', '#b76d45') + rect(-5, -6, 10, 1.5, '#e8ac70')),
+  def('pot', use('sprig', 0, -6) + path('M-5-6H5L3 0H-3Z', '#b76d45') + rect(-5, -6, 10, 1.5, '#e8ac70') + decor.pot),
   def('ivy', line('M0 0q-3 4-1 9t-1 9', '#3b6441', .6) +
     path('M-1 5q-5 0-5-4 4 0 5 4M-1 9q0-6 5-5 0 4-5 5M0 13q-6 0-5-5 4 0 5 5M0 14q4-5 5-2 0 3-5 2M-1 15q3 4-2 6-2-5 2-6', '#508351')),
   def('basket', line('M0-37V-9L-6 1M0-9L6 1', '#50493b', .6) + path('M-6 0Q-5 11 4 6L6 0Z', '#975a3d') +
@@ -247,10 +262,11 @@ const GLOBE_FACE = def('globeLand', path('M1 2l2-1 2 1-.4 2L3 5 2 3Zm5 4 2-2 3 1
   def('globeFace', '<g clip-path="url(#glc)"><g class="spin">' + use('globeLand', gx, gy + 1) + use('globeLand', gx + 12, gy + 1) +
     '</g></g>' + ellipse(gx + 4, gy + 3, 2, 1, '#e0c897', ' opacity=".2"'))
 
-const DOOR = rect(54, 17, 28, 47, '#231f20') + rect(56, 18, 24, 46, 'url(#walnut)') +
+export const leaf = line('M63 37q-1-6 8-9 1 8-8 9l5-5', '#f4d98e', .65, ' opacity=".65"')
+const door = (decor: GreenhouseDecor): string => rect(54, 17, 28, 47, '#231f20') + rect(56, 18, 24, 46, 'url(#walnut)') +
   rect(58, 20, 20, 44, '#211e21') + rect(59, 21, 18, 43, '#2e544b') +
   line('M61 41V25H75V41ZM61 44H75V61H61Z', '#b78d5c', .55, ' opacity=".67"') +
-  line('M63 37q-1-6 8-9 1 8-8 9l5-5', '#f4d98e', .65, ' opacity=".65"') +
+  decor.door +
   path('M73 41h2v6h-2zM59 64h18v1H59z', '#d4b47b') + rect(57, 65, 22, 5, '#26312c') +
   line('M59 69h18M59 66h18', '#997857', .4) + rect(60, 8, 16, 7, '#22272a')
 
@@ -274,22 +290,21 @@ const KITCHEN = rect(321, 37, 54, 31, '#254339') + rect(322, 38, 52, 10, 'url(#s
   rect(306, 46, 5, 6, '#c4bca1') + line('M307 48h3m-3 1h2', '#51564c', .4) + rect(312, 4, 38, 24, '#302a28') + rect(313, 5, 36, 22, '#876741')
 
 const FLOOR_PLANTS = [[46, 88], [372, 154]] as const
-const room = (): string => {
+export const room = (decor: GreenhouseDecor): string => {
   let body = rect(0, -TITLE_BAR, W, H + TITLE_BAR, '#181c20') + rect(5, WALL_BOTTOM, W - 10, H - WALL_BOTTOM, 'url(#floor)') +
     rect(5, WALL_BOTTOM, W - 10, H - WALL_BOTTOM, 'url(#clay)') + rect(5, WALL_BOTTOM, W - 10, 4, '#160f19', 0, ' opacity=".3"') +
-    line('M292 64V216', '#c49254', .6, ' opacity=".3"') + GLASSHOUSE +
+    line('M292 64V216', '#c49254', .6, ' opacity=".3"') + glasshouse(decor) +
     ellipse(334, 181, 39, 25, '#203832') + ellipse(334, 181, 37, 23, '#39574c') +
     ellipse(334, 181, 35, 21, 'none', ' stroke="#bd9c60" stroke-dasharray="2 1" stroke-width=".6"') +
-    SHELVES + DOOR + ARCHIVE + RACK + KITCHEN
+    SHELVES + door(decor) + ARCHIVE + RACK + KITCHEN
   for (const desk of DESKS) body += deskAt(desk.left, desk.top, desk.decor)
   body += WASTE_BIN
   for (const [x, y] of FLOOR_PLANTS) body += plantAt(x, y)
   body += CAFE_SHADOWS
   for (const seat of Object.values(TABLE_SEATS)) body += chairAt(seat)
   return body + TABLE + SOFA + GLOBE_STAND + use('globeFace') + line('M29-12V8M252-12V10M337 68v6', '#302722', .55) +
-    use('pendant', 29, 12) + use('pendant', 252, 14) + use('pendant', 337, 78)
+    use('pendant', 29, 12) + use('pendant', 252, 14) + use('pendant', 337, 78) + decor.floor
 }
-export const ROOM = room()
 
 // Translucent shadows are already in the room; copies keep only opaque paint so a redraw matches the room.
 const opaqueOnly = (svg: string): string => svg.replace(/<(?:ellipse|path|rect)\b[^>]* opacity="[^"]+"[^>]*\/>/g, '')
@@ -402,8 +417,8 @@ export const screenGlow = (i: number): string => {
 // Reuse identical furniture and door geometry without changing any placement.
 const CODEX_NOTE = path('M-6-2.7H6V0l-1 .7H-6Z', '#b5c9a5') +
   rect(-2.3, -3.05, 4.6, .72, '#e0d5ae', .14, ' opacity=".72"') + text('codex-note-ink', 'CODEX', -4.75, -2.4, .5)
-export const DEFS = '<defs>' + SPRITES + GRADIENTS + TERRACOTTA + STRING_LIGHTS + GARDEN_DEFS + PENDANT + GLOBE_FACE + CLIPS + CLUTTER_DEFS + CAFE_DEFS + SKY_DEFS + SNACK_DEFS + REST_DEFS + EMOTE_DEFS +
+export const definitions = (decor: GreenhouseDecor): string => '<defs>' + SPRITES + GRADIENTS + TERRACOTTA + stringLights(decor) + gardenDefs(decor) + PENDANT + GLOBE_FACE + CLIPS + CLUTTER_DEFS + CAFE_DEFS + skyDefs(decor.landscape) + SNACK_DEFS + REST_DEFS + EMOTE_DEFS +
   def('codex-desk-note', CODEX_NOTE) +
-  def('officeDesk', deskShape(0, 0, 16)) + def('officePlant', plantShape(0, 0)) + def('officeDoorOpen', DOOR_OPEN) + def('cafeChair', CAFE_CHAIR) + '</defs>'
+  def('officeDesk', deskShape(0, 0, 16)) + def('officePlant', plantShape(0, 0)) + def('officeDoorOpen', DOOR_OPEN) + def('cafeChair', CAFE_CHAIR) + decor.defs + '</defs>'
 
 

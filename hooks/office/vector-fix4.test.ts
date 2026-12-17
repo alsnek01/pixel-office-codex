@@ -12,7 +12,10 @@ import { socialFrame } from './social'
 import { renderOfficeLayers } from './scene'
 import { KITCHEN_TABLES, TABLE_SEATS, pointOf } from './layout'
 import { vectorOcclusion } from './vector-occlusion'
-import { DEFS, ROOM, VECTOR_OCCLUDERS, VECTOR_OCCLUDER_DEFS, atTable } from './art'
+import { VECTOR_OCCLUDERS, VECTOR_OCCLUDER_DEFS, atTable } from './art'
+import { greenhouse } from './themes/greenhouse'
+
+const { defs: DEFS, room: ROOM } = greenhouse
 
 const sheet: CharacterSheet = { keys: ['v'], roster: ['v'], columns: [{ status: 'custom', vector: readVectorCharacter(syntheticVector()), pose: () => '' }] }
 const walker = (spot: string, act: OfficeWalker['act'] = 'idle', id = 'main'): OfficeWalker => ({ id, kind: id === 'main' ? 'main' : 'sub', cast: 'plain', title: '', look: 0, appearance: 'v', act, from: [...pointOf(spot)], route: [spot], departAt: 0, arriveAt: 0 })

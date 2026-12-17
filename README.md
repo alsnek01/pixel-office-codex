@@ -81,6 +81,7 @@ claude plugin install pixel-office-codex --marketplace alsnek01/pixel-office-cod
 - `/office-swap` 입력 시 바로 교대 시작 (걷는 캐릭터가 없을 때, 보통 1~2초 안)
 - 교대 순서: 메인이 문으로 나감 → 문 닫힘 → 3초 뒤 다음 캐릭터가 문을 열고 들어옴
 - 우선순위: `/office-swap` 교대가 최우선, 그 사이 들어온 작업은 새 메인이 자리에 도착한 뒤 처리 (15~25분 자동 교대는 메인이 쉴 때만)
+- `/office-theme`으로 현재 테마와 목록을 확인하고 `/office-theme christmas` 또는 `/office-theme 온실`처럼 ID나 한국어 이름으로 전환·저장함
 - `/office-debug`: 최근 프레임 40장을 `~/.claude/pixel-office/debug-frames.json`에 저장 (화면 문제 진단용, 외부 전송 없음)
 - SVG 캐릭터는 이모트 없음, 씹을 때 얼굴이 살짝 빵빵해짐, 책상 뒷모습 착석(kB)에서는 손 생략함
 - 화분·책상·의자·소파·카페 가구·지구본·휴지통이 SVG 캐릭터 앞을 실제 앞뒤 순서대로 가림

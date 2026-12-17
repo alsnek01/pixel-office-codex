@@ -12,6 +12,7 @@
 | `hooks/office/layout.ts` | 통로·책상·스테이션·좌석 배치 |
 | `hooks/office/scene.ts` | 장면 전체의 CSS 애니메이션 SVG 렌더링 |
 | `hooks/office/art.ts`, `sky.ts` | 가구·조명·시간대별 창밖과 CSS |
+| `hooks/office/themes/` | 테마별 모듈에서 배경·정의·시점별 CSS·야간 조명을 구성하고 `index.ts`에 등록함. 온실 장식은 `greenhouseArt`를 재사용함. 같은 폴더에 `*.theme.json` 한 파일을 추가하면 세션 시작 시 자동 등록함 (`id`, `name`, `description` 필수, `room`, `defs`, `css`, `nightLights`는 선택 문자열). `~/.claude/pixel-office/theme.txt`의 ID는 세션 시작·`/office-theme` 실행 때만 읽음 |
 | `hooks/office/bunny.ts`, `casts.ts` | 토끼 그림·모델별 외형·털빛 |
 | `hooks/office/snack.ts` | 긴 간식 먹기(당근·딸기 케이크 번갈아)·씹기·빈손 대기 |
 | `hooks/office/rest-motion.ts`, `cast-config.ts` | 휴식 소품·허용 자세·시간표·설정 |

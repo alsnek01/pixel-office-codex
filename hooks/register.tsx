@@ -12,6 +12,7 @@ import type { CastConfig } from './office/cast-config'
 import { loadCharacterSheet } from './office/characters'
 import type { CharacterSheet } from './office/characters'
 import { OVERRIDE_DIR } from './office/sheet-layout'
+import { defaultTheme, findTheme, loadThemes, themeFor, themeList } from './office/themes/index'
 import {
   BUNNY_SLOT,
   MAIN,
@@ -52,6 +53,23 @@ async function overrideDirectory($: EngineInterface): Promise<string | undefined
   }
 }
 
+const themeFile = (directory: string): string => directory.replace(/override-characters$/, 'theme.txt')
+
+// Only session start and /office-theme read the preference. The scene carries
+// the selected id so capacity planning and the subscribed backdrop agree.
+async function readTheme($: EngineInterface, directory: string | undefined) {
+  if (directory === undefined) return defaultTheme
+  try {
+    return themeFor(await $.fs.read(themeFile(directory)))
+  } catch (error) {
+    if (!/ENOENT|not found|no such file/i.test(error instanceof Error ? error.message : String(error))) {
+      $.ui.log('pixel-office-codex: theme.txt 읽기 실패')
+      return themeFor((await read($, sceneAtom)).themeId)
+    }
+    return defaultTheme
+  }
+}
+
 /** A string field of a tool call's input, whichever tool it is. */
 const fieldOf = (input: object, key: string): string | undefined => {
   const value: unknown = Reflect.get(input, key)
@@ -69,7 +87,7 @@ let swapCaptureAt: number | undefined
 const recentFrames: { at: number; finishedAt: number; shift: number; scene: unknown; sources: string[] }[] = []
 
 /** Keep in step with .claude-plugin/plugin.json. */
-const OFFICE_VERSION = '0.19.1'
+const OFFICE_VERSION = '0.20.0'
 const sceneAtom = atom({ plugin: 'pixel-office-codex', key: 'scene' } as const, emptyScene(), { shape: 'scene-8' })
 
 // One change at a time: each job reads, changes and writes the state, and the
@@ -92,19 +110,20 @@ const localDaySeconds = (now: number): number => {
 }
 
 /** Moves the office on to now and writes the scene if anyone moved. */
-const step = async ($: EngineInterface): Promise<void> => {
+const step = async ($: EngineInterface, selectedId?: string): Promise<void> => {
   const now = await $.clock.now()
   const intent = await read($, intentAtom)
   const scene = await read($, sceneAtom)
+  const themeId = selectedId ?? scene.themeId
   const sheet = characterSheet
   // Capacity casting for vector characters: people work while the frame has room.
   const fits = sheet?.columns.some(c => c.status === 'custom' && c.vector !== undefined)
-    ? (walkers: readonly OfficeWalker[], margin: number): boolean => vectorSceneFits({ ...scene, walkers: [...walkers] }, { characters: sheet, castConfig, activeCodex: new Set(connectedCodex(intent)), daySeconds: localDaySeconds(now) }, margin)
+    ? (walkers: readonly OfficeWalker[], margin: number): boolean => vectorSceneFits({ ...scene, themeId, walkers: [...walkers] }, { characters: sheet, castConfig, activeCodex: new Set(connectedCodex(intent)), daySeconds: localDaySeconds(now) }, margin)
     : undefined
   const moved = advance(scene, intent, now, sheet?.roster, 0, Infinity, false, fits)
   const activeCodex = connectedCodex(intent)
   const sameCodex = JSON.stringify(activeCodex) === JSON.stringify(scene.activeCodex ?? [])
-  let nextScene = moved.scene === scene && sameCodex ? scene : { ...moved.scene, activeCodex }
+  let nextScene = moved.scene === scene && sameCodex && themeId === scene.themeId ? scene : { ...moved.scene, activeCodex, themeId }
   if (nextScene === scene && anyoneWalking(scene, now)) nextScene = { ...scene, redrawAt: now }
 
   if (nextScene !== scene) {
@@ -379,11 +398,12 @@ export const register: Register = on => {
     // Reconcile persisted appearances before exposing the backdrop on every start/reload.
     await serial($, async () => {
       const directory = await overrideDirectory($)
+      await loadThemes($)
       characterSheet = directory === undefined ? undefined : await loadCharacterSheet($, directory)
       castConfig = directory === undefined || characterSheet === undefined ? undefined : await loadCastConfig($, directory)
       const now = await $.clock.now()
       await update($, intentAtom, intent => endToolCodex(ensureMain(intent, now), now))
-      await step($)
+      await step($, (await readTheme($, directory)).id)
     })
     // Glass behind the chat: a bit darker and softer than before so the text reads
     // easily, while the office still shows through at the sides.
@@ -393,11 +413,40 @@ export const register: Register = on => {
     noteModel($)
     tickTimer = $.clock.every(1000, () => tick($))
     sweep($, true)
+    await $.command.register({ name: 'office-theme', description: '배경 테마 목록 확인 또는 이름으로 전환' })
     await $.command.register({ name: 'office-swap', description: '메인 캐릭터를 지금 다른 캐릭터로 교대' })
     await $.command.register({ name: 'office-debug', description: '최근 사무실 프레임을 진단 파일로 저장 (내 PC에만)' })
 
     return next(e)
   }).catch(($, e, next) => next(e))
+
+  on('command.run', { command: 'office-theme' }, async ($, e) => {
+    let text = '배경 테마를 적용하지 못함'
+    await serial($, async () => {
+      const directory = await overrideDirectory($)
+      const saved = await readTheme($, directory)
+      const name = e.args.trim()
+      const selected = findTheme(name)
+      if (selected === undefined) {
+        if ((await read($, sceneAtom)).themeId !== saved.id) await step($, saved.id)
+        text = (name ? '알 수 없는 테마임\n' : '') + themeList(saved)
+        return
+      }
+      if (directory === undefined) {
+        text = '홈 폴더를 찾지 못해 테마를 저장하지 못함'
+        return
+      }
+      try {
+        await $.fs.write(themeFile(directory), selected.id + '\n')
+      } catch {
+        text = 'theme.txt에 저장하지 못해 기존 테마를 유지함'
+        return
+      }
+      await step($, selected.id)
+      text = `${selected.name} (${selected.id}) 테마로 변경하고 저장함`
+    })
+    return { text }
+  })
 
   // /office-swap: the main character walks out and another one comes in, as the timed turn does.
   // The reply names the running version, so a stale (not yet restarted) install is easy to spot.

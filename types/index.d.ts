@@ -68,6 +68,7 @@ export type OfficeWalker = {
 export type OfficeScene = {
   walkers: OfficeWalker[]
   activeCodex?: string[]
+  themeId?: string
   level?: number
   janitor?: { startedAt: number; level: number; arriveAt: number }
   cleanedAt?: number
