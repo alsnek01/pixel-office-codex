@@ -6,12 +6,13 @@ import { hashOf } from './pixel'
 export const LIVING_POSES: readonly SheetPose[] = ['fS', 'bS', 'sS', 'kB', 'kF', 'kS', 'rd']
 
 export const OVERRIDE_LIFE_CSS = [
+  // No sideways shifts (owner: resting characters should not slide left/right).
   // Whole-sprite translations only: rotating or scaling the drawing (or cutting
   // it at the neck) tears hair and faces apart on screen.
   '@keyframes overrideBreath{0%,100%{transform:none}50%{transform:translateY(-.14px)}}',
-  '@keyframes overrideSway{0%,42%,78%,100%{transform:none}54%{transform:translateX(.18px)}65%{transform:translateX(-.14px)}}',
-  '@keyframes overrideLook{0%,18%,60%,100%{transform:none}28%,36%{transform:translate(.22px,-.05px)}43%,49%{transform:translate(-.2px,-.05px)}}',
-  '@keyframes overrideSide{0%,38%,75%,100%{transform:none}48%,60%{transform:translateX(.22px)}}',
+  '@keyframes overrideSway{0%,100%{transform:none}}',
+  '@keyframes overrideLook{0%,18%,60%,100%{transform:none}28%,36%,43%,49%{transform:translateY(-.05px)}}',
+  '@keyframes overrideSide{0%,100%{transform:none}}',
   '.override-breath,.override-sway{transform-origin:8px 21px}.override-look,.override-nod{transform-origin:8px 21px}',
   '.override-look{animation:var(--social-head,var(--override-look))}.override-nod{animation:var(--override-nod,none)}',
   '@media(prefers-reduced-motion:reduce){.override-breath,.override-sway,.override-look,.override-nod,.override-work{animation:none!important;transform:none!important}}',

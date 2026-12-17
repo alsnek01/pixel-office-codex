@@ -46,7 +46,7 @@ test('generic vector parses every pose, maps feet exactly, and emits only refere
   expect(VECTOR_CSS.includes('620ms') && VECTOR_CSS.includes('transform-box:fill-box')).toBe(true)
   expect(VECTOR_SNACK_DEFS.includes('snackPaws')).toBe(false)
   const dip = vectorSnackCss(snackProgram('main', 0))
-  expect(dip.includes('--snack-dip:translate(.12px,.25px)') && !dip.includes('@keyframes') && !dip.includes('rotate') && !dip.includes('skew')).toBe(true)
+  expect(dip.includes('--snack-dip:translate(0px,.25px)') && !dip.includes('@keyframes') && !dip.includes('rotate') && !dip.includes('skew')).toBe(true)
 })
 
 for (const bad of ['script', 'style', 'foreignObject', 'image', 'text', 'filter', 'mask', 'linearGradient', 'radialGradient', 'use', 'animate', 'set', 'a']) {

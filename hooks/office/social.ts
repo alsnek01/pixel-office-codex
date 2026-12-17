@@ -43,7 +43,7 @@ export const socialFrame = (walkers: readonly OfficeWalker[], now: number, showE
       const solo = (body: string): string => `<g class="social-solo" style="${delay}animation:${name}Solo ${clock} steps(1,end)">${body}</g>`
       gestures.set(walker.id, { wrap: base => ({
         hasEvents: true,
-        draw: sprite => solo(base?.draw(sprite) ?? sprite) + `<g class="social-slot" style="${delay}animation:${name}Together ${clock} steps(1,end);${expressionStyle(eventName, clock)};${emoteStyle(eventName, clock, events)}"><g class="social-lean" style="transform-origin:8px 21px;--social-lean:${Number((angle * .06).toFixed(3))}px;--social-head:${name}Lean ${clock};animation:${name}Lean ${clock}">${sprite}${showEmotes(walker) ? emotes(events, side) : ''}</g></g>`,
+        draw: sprite => solo(base?.draw(sprite) ?? sprite) + `<g class="social-slot" style="${delay}animation:${name}Together ${clock} steps(1,end);${expressionStyle(eventName, clock)};${emoteStyle(eventName, clock, events)}"><g class="social-lean" style="transform-origin:8px 21px;--social-lean:0px;--social-head:${name}Lean ${clock};animation:${name}Lean ${clock}">${sprite}${showEmotes(walker) ? emotes(events, side) : ''}</g></g>`,
         props: mirrored => solo(base?.props(mirrored) ?? ''),
       }) })
     }

@@ -38,7 +38,7 @@ test('vector head uses the personality timeline with a local dip variable', () =
   const css = snackCss(program.kind) + vectorSnackCss(program)
   expect((css.match(/@keyframes sncalmHead\{/g) ?? []).length).toBe(1)
   expect(css.includes('var(--snack-dip,translate(2px,4px) rotate(2deg))')).toBe(true)
-  expect(css.includes('--snack-dip:translate(.12px,.25px)')).toBe(true)
+  expect(css.includes('--snack-dip:translate(0px,.25px)')).toBe(true)
   expect(css.includes('VectorHead')).toBe(false)
 })
 

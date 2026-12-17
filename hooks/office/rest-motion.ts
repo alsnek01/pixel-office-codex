@@ -113,7 +113,7 @@ type Stop = readonly [number, string]
 // faces look torn on screen, so body motion uses small shifts instead.
 const unrotated = (transform: string): string => {
   const out = transform
-    .replace(/rotate\((-?[\d.]+)deg\)/g, (_, deg: string) => `translateX(${Number((Number(deg) * .06).toFixed(3))}px)`)
+    .replace(/rotate\((-?[\d.]+)deg\)\s*/g, '')
     .replace(/skewX\([^)]*\)\s*/g, '').trim()
   return out === '' ? 'none' : out
 }

@@ -48,7 +48,7 @@ export const VECTOR_CSS = [
 /** Derive the bite dip from the existing personality keyframes, in room units. */
 export const vectorSnackCss = (program: SnackProgram): string => {
   const name = 'sn' + program.kind
-  return `.vp-rest.sn-${program.kind}{--snack-dip:translate(.12px,.25px);--vp-head:${name}Head var(--snack-clock)}`
+  return `.vp-rest.sn-${program.kind}{--snack-dip:translate(0px,.25px);--vp-head:${name}Head var(--snack-clock)}`
 }
 
 export const vectorBlinkStyle = (walker: OfficeWalker, now: number): string => {
