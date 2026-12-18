@@ -351,7 +351,7 @@ export const VECTOR_OCCLUDERS = [
 
 /** Knee overlays share their sitter's depth, below the next chair's face. */
 export const atTable = (seat: TableSeat, snack = false, rest?: RestGesture): { body: string; front: string; snack: string } => {
-  const back = seat.side === 'back', pose = back ? 'kF' : 'kS', lift = back ? -21 : -25
+  const back = seat.side === 'back', pose = back ? 'kF' : 'kS', lift = back ? -24 : -25
   const placeRest = (body: string): string => atSeat(seat, '<g transform="translate(-8 ' + lift + ')">' + body + '</g>')
   return {
     body: '<g clip-path="url(#' + kneeClip(seat) + ')">' +

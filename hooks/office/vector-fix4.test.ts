@@ -67,7 +67,7 @@ for (const [spot,act] of [['ta','idle'],['sa','rest'],['d0','think'],['d0','ask'
 })
 
 test('front occluders cover desks, chairs, all plants, cafe tables and sofa; own cafe seat keeps knee overlay',()=>{
-  for(const depth of [109,159,123,173,88,154,105,113,135,143,171,188,160,190]) expect(VECTOR_OCCLUDERS.some(o=>o.y===depth)).toBe(true)
+  for(const depth of [109,159,123,173,88,154,108,113,138,143,171,188,160,190]) expect(VECTOR_OCCLUDERS.some(o=>o.y===depth)).toBe(true)
   for (const {x,y} of KITCHEN_TABLES) {
     const shadow = ROOM.indexOf('<ellipse cx="'+x+'" cy="'+(y-.4)+'"')
     expect(shadow >= 0 && shadow < ROOM.indexOf('href="#cafeChair"')).toBe(true)
@@ -103,6 +103,9 @@ test('front occluders cover desks, chairs, all plants, cafe tables and sofa; own
     } else {
       // A back sitter sits behind the top, not on it: the lowest 3px of the pose are below the far rim.
       expect(top + 21 - 3).toBeGreaterThanOrEqual(rim)
+      // Its chair's cushion (top 8.4px up from the chair's feet) stays behind the top instead of
+      // showing beside the sitter's shoulders: at most a 2px sliver above the far rim.
+      expect(seat.y - 8.4).toBeGreaterThanOrEqual(rim - 2)
     }
     const view=[x-10,x+10] as const
     const free=vectorOcclusion(), seated=vectorOcclusion()
