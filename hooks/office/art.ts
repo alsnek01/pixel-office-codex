@@ -139,14 +139,10 @@ const topOutline = ({ x, y }: { x: number; y: number }): string =>
   'M' + (x - TABLE_RX - .5) + ' ' + (y - TOP_UP + .5) + 'a' + (TABLE_RX + .5) + ' ' + (TABLE_RY + 1) + ' 0 1 0 ' + (2 * TABLE_RX + 1) + ' 0a' + (TABLE_RX + .5) + ' ' + (TABLE_RY + 1) + ' 0 1 0 ' + (-2 * TABLE_RX - 1) + ' 0Z'
 // A chair can be ahead of the walker while its table is behind: never repaint chair parts over a top.
 const CHAIR_CLIP = '<clipPath id="visibleChairs"><path clip-rule="evenodd" d="M290 68h94v100h-94z' + KITCHEN_TABLES.map(topOutline).join('') + '"/></clipPath>'
-// The part of a sitter hidden by their own table is cut out of the sitter: a repainted top
-// would sit above the room's light as a pale patch. A back sitter loses everything inside the
-// top; a side sitter only the near half below the top's centre line (lap and knees), so the
-// face beside the table is never cut.
-const nearHalf = ({ x, y }: { x: number; y: number }): string =>
-  'M' + (x - TABLE_RX - .5) + ' ' + (y - TOP_UP + .5) + 'a' + (TABLE_RX + .5) + ' ' + (TABLE_RY + 1) + ' 0 0 0 ' + (2 * TABLE_RX + 1) + ' 0Z'
-const kneeCut = (seat: TableSeat): string => '<path clip-rule="evenodd" d="M-20-60h440v360h-440z' +
-  (seat.side === 'back' ? topOutline : nearHalf)(KITCHEN_TABLES[seat.table]) + '"/>'
+// Whatever of a sitter falls inside their own table top is cut out of the sitter (a repainted
+// top would sit above the room's light as a pale patch). Sitters sit high enough on their chairs
+// that this only ever takes legs and lap, never a face.
+const kneeCut = (seat: TableSeat): string => '<path clip-rule="evenodd" d="M-20-60h440v360h-440z' + topOutline(KITCHEN_TABLES[seat.table]) + '"/>'
 const CAFE_DEFS = CHAIR_CLIP + CAFE_TOP + def('cafe-tables', CAFE_TABLES.join('')) + Object.values(TABLE_SEATS).map(seat =>
   '<clipPath id="' + kneeClip(seat) + '">' + kneeCut(seat) + '</clipPath>'
 ).join('')
@@ -355,7 +351,7 @@ export const VECTOR_OCCLUDERS = [
 
 /** Knee overlays share their sitter's depth, below the next chair's face. */
 export const atTable = (seat: TableSeat, snack = false, rest?: RestGesture): { body: string; front: string; snack: string } => {
-  const back = seat.side === 'back', pose = back ? 'kF' : 'kS', lift = back ? -19 : -21
+  const back = seat.side === 'back', pose = back ? 'kF' : 'kS', lift = back ? -21 : -25
   const placeRest = (body: string): string => atSeat(seat, '<g transform="translate(-8 ' + lift + ')">' + body + '</g>')
   return {
     body: '<g clip-path="url(#' + kneeClip(seat) + ')">' +

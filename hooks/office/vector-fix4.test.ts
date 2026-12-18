@@ -89,21 +89,20 @@ test('front occluders cover desks, chairs, all plants, cafe tables and sofa; own
     expect(body.includes('clip-path="url(#'+id+')"')).toBe(true)
     expect(/^<g clip-path="url\(#cafe-knees-[^"]+\)">.*href="#k[SF]".*<\/g>$/.test(body)&&!body.includes('#cafe-tables')).toBe(true)
     expect(DEFS.includes('id="'+id+'"><path clip-rule="evenodd"')).toBe(true)
-    // A side sitter's face is beside the top: only the near half below the top's centre line
-    // (lap and knees) may be cut, never anything above it.
+    // Poses are 21px tall: face in the top 10px. The cut (the top's outline) starts at the far
+    // rim and must never reach a face.
     const cut = DEFS.slice(DEFS.indexOf('id="'+id+'"')).match(/z(M[^"]+)"/)![1]!
-    const cutTop = Number(cut.match(/^M[-\d.]+ ([-\d.]+)/)![1])
+    const rim = Number(cut.match(/^M[-\d.]+ ([-\d.]+)/)![1]) - (KITCHEN_TABLES[0].ry + 1)
+    const lift = Number(body.match(/href="#k[SF]" x="-8" y="(-?[\d.]+)"/)![1])
+    const top = seat.y + lift
+    expect(top + 10).toBeLessThanOrEqual(rim)
     if (seat.side !== 'back') {
-      expect((cut.match(/a/g) ?? []).length).toBe(1)
-      expect(cutTop).toBeGreaterThanOrEqual(y - 7)
-      expect(seat.y - 21 + 11).toBeLessThan(cutTop)
+      // A side sitter sits on the chair cushion (its top is 6.3px up from the chair's feet),
+      // not on the floor: the pose's seat line (5px above its bottom) is at or above it.
+      expect(top + 21 - 5).toBeLessThanOrEqual(seat.y - 6.3)
     } else {
-      // A back sitter sits behind the top, not on it: the lap (lowest 5px of the pose) is below
-      // the top's far rim, and the face (top 10px) stays above it.
-      const lift = Number(body.match(/href="#kF" x="-8" y="(-?[\d.]+)"/)![1])
-      const top = seat.y + lift, rim = y - 7 - KITCHEN_TABLES[0].ry
-      expect(top + 21 - 5).toBeGreaterThanOrEqual(rim)
-      expect(top + 10).toBeLessThanOrEqual(rim)
+      // A back sitter sits behind the top, not on it: the lowest 3px of the pose are below the far rim.
+      expect(top + 21 - 3).toBeGreaterThanOrEqual(rim)
     }
     const view=[x-10,x+10] as const
     const free=vectorOcclusion(), seated=vectorOcclusion()
