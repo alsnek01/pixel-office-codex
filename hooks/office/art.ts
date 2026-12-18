@@ -120,8 +120,9 @@ const clutterShape = (x: number, y: number, kind: ClutterKind): string => {
 
 const CLUTTER_KINDS: readonly ClutterKind[] = ['pages', 'stack', 'tower', 'box', 'boxes', 'ball', 'sheets']
 const CLUTTER_DEFS = CLUTTER_KINDS.map(kind => def('pile-' + kind, clutterShape(0, 0, kind))).join('')
-// A small white iron bistro table. Origin: the floor under its centre; the top sits 10px up.
-const TOP_UP = 10
+// A small white iron bistro table, low enough to stay below a seated sitter's face.
+// Origin: the floor under its centre; the top sits TOP_UP px up.
+const TOP_UP = 7
 const { rx: TABLE_RX, ry: TABLE_RY } = KITCHEN_TABLES[0]
 const CAFE_TOP = def('gardenTable',
   line('M0-' + (TOP_UP - 1) + 'V-1M-4.6-.8q-1 0-1.3 .9M4.6-.8q1 0 1.3 .9', '#c7d6ca', 1.1) + ellipse(0, -.9, 4.6, 1.1, '#c7d6ca') +
@@ -138,9 +139,14 @@ const topOutline = ({ x, y }: { x: number; y: number }): string =>
   'M' + (x - TABLE_RX - .5) + ' ' + (y - TOP_UP + .5) + 'a' + (TABLE_RX + .5) + ' ' + (TABLE_RY + 1) + ' 0 1 0 ' + (2 * TABLE_RX + 1) + ' 0a' + (TABLE_RX + .5) + ' ' + (TABLE_RY + 1) + ' 0 1 0 ' + (-2 * TABLE_RX - 1) + ' 0Z'
 // A chair can be ahead of the walker while its table is behind: never repaint chair parts over a top.
 const CHAIR_CLIP = '<clipPath id="visibleChairs"><path clip-rule="evenodd" d="M290 68h94v100h-94z' + KITCHEN_TABLES.map(topOutline).join('') + '"/></clipPath>'
-// Whatever of a sitter falls inside their own table top is cut out of the sitter: a repainted
-// top would sit above the room's light as a pale patch.
-const kneeCut = (seat: TableSeat): string => '<path clip-rule="evenodd" d="M-20-60h440v360h-440z' + topOutline(KITCHEN_TABLES[seat.table]) + '"/>'
+// The part of a sitter hidden by their own table is cut out of the sitter: a repainted top
+// would sit above the room's light as a pale patch. A back sitter loses everything inside the
+// top; a side sitter only the near half below the top's centre line (lap and knees), so the
+// face beside the table is never cut.
+const nearHalf = ({ x, y }: { x: number; y: number }): string =>
+  'M' + (x - TABLE_RX - .5) + ' ' + (y - TOP_UP + .5) + 'a' + (TABLE_RX + .5) + ' ' + (TABLE_RY + 1) + ' 0 0 0 ' + (2 * TABLE_RX + 1) + ' 0Z'
+const kneeCut = (seat: TableSeat): string => '<path clip-rule="evenodd" d="M-20-60h440v360h-440z' +
+  (seat.side === 'back' ? topOutline : nearHalf)(KITCHEN_TABLES[seat.table]) + '"/>'
 const CAFE_DEFS = CHAIR_CLIP + CAFE_TOP + def('cafe-tables', CAFE_TABLES.join('')) + Object.values(TABLE_SEATS).map(seat =>
   '<clipPath id="' + kneeClip(seat) + '">' + kneeCut(seat) + '</clipPath>'
 ).join('')

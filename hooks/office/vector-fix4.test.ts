@@ -89,6 +89,15 @@ test('front occluders cover desks, chairs, all plants, cafe tables and sofa; own
     expect(body.includes('clip-path="url(#'+id+')"')).toBe(true)
     expect(/^<g clip-path="url\(#cafe-knees-[^"]+\)">.*href="#k[SF]".*<\/g>$/.test(body)&&!body.includes('#cafe-tables')).toBe(true)
     expect(DEFS.includes('id="'+id+'"><path clip-rule="evenodd"')).toBe(true)
+    // A side sitter's face is beside the top: only the near half below the top's centre line
+    // (lap and knees) may be cut, never anything above it.
+    const cut = DEFS.slice(DEFS.indexOf('id="'+id+'"')).match(/z(M[^"]+)"/)![1]!
+    const cutTop = Number(cut.match(/^M[-\d.]+ ([-\d.]+)/)![1])
+    if (seat.side !== 'back') {
+      expect((cut.match(/a/g) ?? []).length).toBe(1)
+      expect(cutTop).toBeGreaterThanOrEqual(y - 7)
+      expect(seat.y - 21 + 11).toBeLessThan(cutTop)
+    }
     const view=[x-10,x+10] as const
     const free=vectorOcclusion(), seated=vectorOcclusion()
     free.wrap('<g/>',y-5,undefined,view)

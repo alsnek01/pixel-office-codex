@@ -67,16 +67,16 @@ export const V: Readonly<Record<string, Pt>> = {
   km: [300, 120],
   k4: [300, 135],
   k3: [300, 143],
-  ta: [316, 113],
+  ta: [315, 113],
   tb: [330, 105],
-  tc: [344, 113],
+  tc: [345, 113],
   ke: [365, 82],
   kr1: [365, 113],
   kr2: [365, 128],
   kr3: [365, 143],
-  td: [316, 143],
+  td: [315, 143],
   te: [330, 135],
-  tf: [344, 143],
+  tf: [345, 143],
   kb: [300, 196],
   sa: [323, 196],
   sb: [339, 196],
@@ -264,7 +264,7 @@ export const STATIONS = {
   fridge: ['frA', 'frB'],
 } as const
 
-/** Small round bistro tables: x and the floor line y, top radii; the top sits 10px up. */
+/** Small round bistro tables: x and the floor line y, top radii. */
 export const KITCHEN_TABLES = [
   { x: 330, y: 113, rx: 10, ry: 4.5 },
   { x: 330, y: 143, rx: 10, ry: 4.5 },
