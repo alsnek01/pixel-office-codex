@@ -97,6 +97,13 @@ test('front occluders cover desks, chairs, all plants, cafe tables and sofa; own
       expect((cut.match(/a/g) ?? []).length).toBe(1)
       expect(cutTop).toBeGreaterThanOrEqual(y - 7)
       expect(seat.y - 21 + 11).toBeLessThan(cutTop)
+    } else {
+      // A back sitter sits behind the top, not on it: the lap (lowest 5px of the pose) is below
+      // the top's far rim, and the face (top 10px) stays above it.
+      const lift = Number(body.match(/href="#kF" x="-8" y="(-?[\d.]+)"/)![1])
+      const top = seat.y + lift, rim = y - 7 - KITCHEN_TABLES[0].ry
+      expect(top + 21 - 5).toBeGreaterThanOrEqual(rim)
+      expect(top + 10).toBeLessThanOrEqual(rim)
     }
     const view=[x-10,x+10] as const
     const free=vectorOcclusion(), seated=vectorOcclusion()
